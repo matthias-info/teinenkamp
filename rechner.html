@@ -97,17 +97,19 @@
   .stepper li.finished::before { content:"✓"; background:#2e9e4f; border-color:#2e9e4f; color:#fff; }
   .step { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px; }
   .step h2 { font-size:19px; margin-bottom:6px; }
-  .step .intro { margin-bottom:8px; max-width:780px; }
-  .step .tip { border-left:3px solid var(--line); padding:2px 10px; color:var(--muted); font-size:13px; margin-bottom:6px; max-width:780px; }
-  .calc { margin-top:16px; max-width:780px; font-size:14px; }
+  .step .intro { margin:0 0 4px; }
+  .step fieldset { border:0; border-top:1px solid var(--line); margin:18px 0 0; padding:10px 0 0; min-width:0; }
+  .step legend { font-weight:700; padding:0 8px 0 0; }
+  .step fieldset > .note { margin:0 0 10px; color:var(--muted); font-size:13px; }
+  .pair { display:grid; grid-template-columns:repeat(2, minmax(0, 260px)); gap:12px 24px; }
+  @media (max-width:560px) { .pair { grid-template-columns:minmax(0, 1fr); } }
+  .calc { margin-top:14px; max-width:640px; font-size:14px; }
   .calc table { font-size:14px; }
   .calc td { padding:5px 10px; }
   .calc .note { margin:8px 0 0; color:var(--muted); font-size:13px; }
   .calc.warn { border:1px solid var(--warn-line); background:var(--warn-bg); padding:10px 12px; border-radius:var(--radius); }
   .calc.warn strong { color:var(--warn-ink); }
-  .step .grid { padding:12px 0 0; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); }
   .field .help { margin-top:3px; color:var(--muted); font-size:12px; }
-  .field.row-start { grid-column-start:1; }
   .errors { margin-top:14px; padding:10px 14px; background:var(--pay-bg); border:1px solid #d6aaa8; color:var(--pay); border-radius:var(--radius); font-size:14px; }
   .wizard-nav { display:flex; gap:10px; margin:16px 0; align-items:center; flex-wrap:wrap; }
   .wizard-nav .spacer { flex:1; }
@@ -141,73 +143,100 @@
 <script>
 const storageKey = "eg-og-heizkosten-rechner-v1";
 
-// Wizard-Schritte
+// Wizard-Schritte: jeder Schritt besteht aus Abschnitten (sets), EG/OG stehen immer nebeneinander.
 const groups = [
-  { title:"Wohnungen", intro:"Zuerst die Grunddaten: Wie groß sind die Wohnungen und welchen Zeitraum rechnest du ab?",
-    tip:"Die Wohnfläche bestimmt den 30-%-Grundkostenanteil der Heizung. Die Abrechnungsdauer wird für die CO₂-Staffel auf 12 Monate hochgerechnet.",
-    fields:[
-    { id:"areaEg", label:"Wohnfläche EG", unit:"m²", value:"78", req:1, help:"Laut Mietvertrag." },
-    { id:"areaOg", label:"Wohnfläche OG", unit:"m²", value:"78", req:1, help:"Laut Mietvertrag." },
-    { id:"period", label:"Abrechnungszeitraum", text:true, ph:"z. B. 2026", help:"Nur zur Beschriftung, optional." },
-    { id:"billingMonths", label:"Abrechnungsdauer", unit:"Monate", value:"12", req:1, help:"Normalerweise 12." },
+  { title:"Wohnungen", intro:"Grunddaten der beiden Wohnungen und der Abrechnungszeitraum.",
+    sets:[
+      { legend:"Abrechnungszeitraum", note:"Die Dauer wird für die CO₂-Stufe auf 12 Monate hochgerechnet.", fields:[
+        { id:"period", label:"Bezeichnung", text:true, ph:"2026", help:"Optional, nur zur Beschriftung." },
+        { id:"billingMonths", label:"Dauer", unit:"Monate", value:"12", req:1 },
+      ]},
+      { legend:"Wohnfläche", note:"Laut Mietvertrag. Bestimmt die Grundkosten (30 %).", fields:[
+        { id:"areaEg", label:"EG", full:"Wohnfläche EG", unit:"m²", value:"78", req:1 },
+        { id:"areaOg", label:"OG", full:"Wohnfläche OG", unit:"m²", value:"78", req:1 },
+      ]},
   ]},
-  { title:"Gasrechnung", intro:"Jetzt die Zahlen von der Gasrechnung des Vermieters und die bereits geleisteten Vorauszahlungen.",
-    tip:"Die CO₂-Kosten stehen meist separat auf der Rechnung. Sie sind in den Gesamtkosten enthalten und werden vom Rechner herausgerechnet und nach CO₂-Kostenaufteilungsgesetz verteilt.",
-    fields:[
-    { id:"gasCost", label:"Gaskosten gesamt", unit:"€", ph:"1800", req:1, help:"Gesamtbetrag inklusive CO₂-Kosten." },
-    { id:"co2Cost", label:"CO₂-Kosten laut Gasrechnung", unit:"€", ph:"145", help:"Leer lassen, wenn nicht ausgewiesen." },
-    { id:"co2Kg", label:"CO₂-Ausstoß laut Gasrechnung", unit:"kg", ph:"3200", help:"Wird für die Staffel benötigt, wenn CO₂-Kosten > 0." },
-    { id:"gasPrepayEg", label:"Gas-Vorauszahlung EG (Jahr)", unit:"€", ph:"900", newRow:1, help:"Summe der Abschläge des EG an den Vermieter." },
-    { id:"gasPrepayOg", label:"Gas-Vorauszahlung OG (Jahr)", unit:"€", ph:"900", help:"Summe der Abschläge des OG an den Vermieter." },
+  { title:"Gas", intro:"Angaben aus der Gasrechnung des Vermieters und die Abschläge der beiden Wohnungen.",
+    sets:[
+      { legend:"Gasrechnung", fields:[
+        { id:"gasCost", label:"Gaskosten gesamt", unit:"€", ph:"1800", req:1, help:"Rechnungsbetrag inklusive CO₂-Kosten." },
+      ]},
+      { legend:"CO₂-Angaben auf der Gasrechnung", note:"Die CO₂-Kosten werden herausgerechnet und nach CO₂-Kostenaufteilungsgesetz zwischen Vermieter und Mietern geteilt. Leer lassen, wenn nicht ausgewiesen.", fields:[
+        { id:"co2Cost", label:"CO₂-Kosten", unit:"€", ph:"145" },
+        { id:"co2Kg", label:"CO₂-Ausstoß", unit:"kg", ph:"3200" },
+      ]},
+      { legend:"Gas-Vorauszahlungen im Jahr", note:"Summe der Abschläge an den Vermieter.", fields:[
+        { id:"gasPrepayEg", label:"EG", full:"Gas-Vorauszahlung EG", unit:"€", ph:"900" },
+        { id:"gasPrepayOg", label:"OG", full:"Gas-Vorauszahlung OG", unit:"€", ph:"900" },
+      ]},
   ]},
-  { title:"Wärme & Warmwasser", intro:"Die Ablesewerte der Wärmemengen- und Warmwasserzähler für den Abrechnungszeitraum (Verbrauch, nicht Zählerstand).",
-    tip:"Die gelieferte Wärme teilt die Gaskosten in Heizung und Warmwasser. Innerhalb jedes Blocks gilt: 30 % nach Fläche, 70 % nach Verbrauch.",
-    fields:[
-    { id:"heatEg", label:"Wärmemenge Heizkreis EG", unit:"kWh", ph:"7200", req:1, help:"Verbrauch laut Wärmemengenzähler." },
-    { id:"heatOg", label:"Wärmemenge Heizkreis OG", unit:"kWh", ph:"7600", req:1, help:"Verbrauch laut Wärmemengenzähler." },
-    { id:"wwHeatTotal", label:"Wärmemenge Warmwasser gesamt", unit:"kWh", ph:"2600", req:1, help:"Bestimmt nur die Höhe des Warmwasser-Kostenblocks." },
-    { id:"wwEg", label:"Warmwasser EG", unit:"m³", ph:"32", req:1, help:"Warmwasserzähler EG." },
-    { id:"wwOg", label:"Warmwasser OG", unit:"m³", ph:"28", req:1, help:"Warmwasserzähler OG." },
+  { title:"Wärme & Warmwasser", intro:"Verbrauch im Abrechnungszeitraum (Endstand minus Anfangsstand), nicht der Zählerstand.",
+    sets:[
+      { legend:"Heizung: Wärmemengenzähler", note:"Verteilung der Heizkosten: 30 % nach Fläche, 70 % nach diesem Verbrauch.", fields:[
+        { id:"heatEg", label:"EG", full:"Wärmemenge Heizung EG", unit:"kWh", ph:"7200", req:1 },
+        { id:"heatOg", label:"OG", full:"Wärmemenge Heizung OG", unit:"kWh", ph:"7600", req:1 },
+      ]},
+      { legend:"Warmwasser: Wärmemengenzähler", note:"Gesamte Wärme für die Warmwasserbereitung. Bestimmt, welcher Teil der Gaskosten auf Warmwasser entfällt.", fields:[
+        { id:"wwHeatTotal", label:"Gesamt", full:"Wärmemenge Warmwasser", unit:"kWh", ph:"2600", req:1 },
+      ]},
+      { legend:"Warmwasser: Wasserzähler", note:"Verteilung der Warmwasserkosten: 30 % nach Fläche, 70 % nach diesem Verbrauch.", fields:[
+        { id:"wwEg", label:"EG", full:"Warmwasser EG", unit:"m³", ph:"32", req:1 },
+        { id:"wwOg", label:"OG", full:"Warmwasser OG", unit:"m³", ph:"28", req:1 },
+      ]},
   ]},
-  { title:"Wasser über EG", intro:"Das Kaltwasser für die Warmwasserbereitung läuft über den Wasserzähler des EG. Das EG zahlt es zunächst, das OG erstattet seinen Anteil.",
-    tip:"Warmwasser-m³ werden nach Verbrauch geteilt, die Differenz (z. B. Nachfüllen des Heizkreises) 50/50. Abwasser entspricht der gesamten Frischwassermenge.",
-    fields:[
-    { id:"feedWater", label:"Zwischenzähler Kaltwasser", unit:"m³", ph:"63", req:1, help:"Verbrauch laut Zwischenzähler für Heizung/Warmwasser." },
-    { id:"freshPrice", label:"Frischwasserpreis", unit:"€/m³", ph:"2,30", req:1, help:"Laut Wasserrechnung." },
-    { id:"wastePrice", label:"Abwasserpreis", unit:"€/m³", ph:"3,10", req:1, help:"Laut Gebührenbescheid." },
+  { title:"Wasser", intro:"Das Kaltwasser für Heizung und Warmwasser läuft über den Wasserzähler des EG. Das EG bezahlt es zunächst, das OG erstattet seinen Anteil.",
+    sets:[
+      { legend:"Zwischenzähler Kaltwasser", note:"Warmwasser wird nach Verbrauch geteilt, der Rest (z. B. Nachfüllen des Heizkreises) 50/50.", fields:[
+        { id:"feedWater", label:"Verbrauch", full:"Zwischenzähler Kaltwasser", unit:"m³", ph:"63", req:1 },
+      ]},
+      { legend:"Preise", note:"Laut Wasserrechnung bzw. Gebührenbescheid. Abwasser wird auf die gesamte Menge berechnet.", fields:[
+        { id:"freshPrice", label:"Frischwasser", full:"Frischwasserpreis", unit:"€/m³", ph:"2,30", req:1 },
+        { id:"wastePrice", label:"Abwasser", full:"Abwasserpreis", unit:"€/m³", ph:"3,10", req:1 },
+      ]},
   ]},
-  { title:"Strom über EG", intro:"Der Allgemeinstrom läuft über den Zähler des EG. Dieser Zähler misst alles: Heizung (Brenner, Pumpe, Regelung) und Beleuchtung.",
-    tip:"Der Heizungsstrom wird abgezogen und nach gelieferter Wärme verteilt, der Rest (Beleuchtung) 50/50. Der App-Wert ist nur geschätzt und wird bei Bedarf auf den Zähler begrenzt, siehe unten.",
-    fields:[
-    { id:"electricityTotal", label:"Allgemeinstrom (Zählerstand gesamt)", unit:"kWh", ph:"176", req:1, help:"Verbrauch laut Zähler, inkl. Heizung." },
-    { id:"heatingElectricity", label:"Heizungsstrom laut App", unit:"kWh", ph:"220", req:1, help:"0 eintragen, falls unbekannt." },
-    { id:"lightShare", label:"Anteil Beleuchtung am Zähler", unit:"%", value:"10", req:1, help:"Mindestanteil, der nicht der Heizung zugerechnet wird. Herleitung unten." },
-    { id:"electricityPrice", label:"Strompreis", unit:"€/kWh", ph:"0,36", req:1, help:"Brutto, laut Stromrechnung." },
+  { title:"Strom", intro:"Der Allgemeinstrom läuft über den Zähler des EG. Er enthält die Heizung (Brenner, Pumpe, Regelung) und die Beleuchtung.",
+    sets:[
+      { legend:"Verbrauch im Abrechnungszeitraum", note:"Der Heizungsstrom wird nach Wärme verteilt, die Beleuchtung 50/50.", fields:[
+        { id:"electricityTotal", label:"Allgemeinstromzähler", unit:"kWh", ph:"176", req:1, help:"Gemessen, inkl. Heizung." },
+        { id:"heatingElectricity", label:"Heizungsstrom laut App", unit:"kWh", ph:"220", req:1, help:"0 eintragen, falls unbekannt." },
+      ]},
+      { legend:"Strompreis", fields:[
+        { id:"electricityPrice", label:"Preis je kWh", full:"Strompreis", unit:"€/kWh", ph:"0,36", req:1, help:"Brutto, laut Stromrechnung." },
+      ]},
+      { legend:"Prüfung Heizungsstrom", check:true, fields:[
+        { id:"lightShare", label:"Mindestanteil Beleuchtung", unit:"%", value:"10", req:1, help:"Wird nicht der Heizung zugerechnet." },
+      ]},
   ]},
 ];
+groups.forEach(g => g.fields = g.sets.flatMap(s => s.fields));
 const allFields = groups.flatMap(g => g.fields);
 const inputIds = allFields.map(f => f.id);
-const labelOf = Object.fromEntries(allFields.map(f => [f.id, f.label]));
+const labelOf = Object.fromEntries(allFields.map(f => [f.id, f.full ?? f.label]));
 const $ = id => document.getElementById(id);
 const RESULT_STEP = groups.length;
 let step = 0;
 
-$("inputs").innerHTML = groups.map((g, gi) => `
-  <section class="step" id="step${gi}" hidden>
-    <h2>Schritt ${gi + 1}: ${g.title}</h2>
-    <p class="intro">${g.intro}</p>
-    <p class="tip">${g.tip}</p>
-    <div class="grid">${g.fields.map(f => `
-      <div class="field${f.newRow ? " row-start" : ""}">
+const fieldHtml = f => `
+      <div class="field">
         <label for="${f.id}">${f.label}</label>
         <div class="input-wrap">
           <input id="${f.id}" ${f.text ? 'class="plain"' : 'inputmode="decimal"'} value="${f.value ?? ""}" placeholder="${f.ph ? "z. B. " + f.ph : ""}" autocomplete="off">
           ${f.unit ? `<span class="unit">${f.unit}</span>` : ""}
         </div>
-        <div class="help">${f.help}</div>
-      </div>`).join("")}
-    </div>
-    ${g.fields.some(f => f.id === "heatingElectricity") ? '<div class="calc" id="elCheck" aria-live="polite"></div>' : ""}
+        ${f.help ? `<div class="help">${f.help}</div>` : ""}
+      </div>`;
+
+$("inputs").innerHTML = groups.map((g, gi) => `
+  <section class="step" id="step${gi}" hidden>
+    <h2>Schritt ${gi + 1}: ${g.title}</h2>
+    <p class="intro">${g.intro}</p>
+    ${g.sets.map(s => `
+    <fieldset>
+      <legend>${s.legend}</legend>
+      ${s.note ? `<p class="note">${s.note}</p>` : ""}
+      <div class="pair">${s.fields.map(fieldHtml).join("")}</div>
+      ${s.check ? '<div class="calc" id="elCheck" aria-live="polite"></div>' : ""}
+    </fieldset>`).join("")}
     <div class="errors" id="err${gi}" hidden></div>
   </section>`).join("");
 $("stepper").innerHTML = [...groups.map(g => g.title), "Ergebnis"].map((t, i) => `<li data-i="${i}">${t}</li>`).join("");
