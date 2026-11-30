@@ -13,7 +13,7 @@
     --radius:4px;
   }
   * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.45 "Segoe UI",Arial,Helvetica,sans-serif; color:var(--ink); background:var(--bg); }
+  body { margin:0; font:15px/1.45 Arial,Helvetica,sans-serif; color:var(--ink); background:var(--bg); }
   main { width:min(1180px,calc(100% - 28px)); margin:0 auto; padding:24px 0 56px; }
   h1 { margin:0 0 6px; font-size:clamp(24px,3.5vw,34px); line-height:1.15; }
   h2 { margin:0; font-size:18px; }
@@ -53,22 +53,24 @@
   .unit { position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--muted); font-size:12px; pointer-events:none; }
   .hint { margin-top:3px; color:var(--muted); font-size:12px; }
 
-  /* Results */
+  /* Ergebnis */
+  #results h2 { font-size:20px; margin:4px 0 14px; }
+  #results h3 { margin:20px 0 8px; font-size:15px; }
+  .payments { list-style:none; margin:0; padding:0; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); }
+  .payments li { display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 14px; border-top:1px solid #e6ebe7; }
+  .payments li:first-child { border-top:0; }
+  .payments span { display:block; color:var(--muted); font-size:13px; }
+  .payments strong { font-size:18px; white-space:nowrap; }
+  .panel { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); }
+  .small { color:var(--muted); font-size:13px; margin:6px 0 0; }
   .notice { padding:10px 0 0; border-top:1px solid var(--line); color:var(--muted); font-size:13px; margin-bottom:12px; }
   .empty { padding:22px; text-align:center; color:var(--muted); background:var(--panel); border:1px dashed #aebbb3; border-radius:var(--radius); }
-  .result-title { display:flex; justify-content:space-between; align-items:baseline; margin:22px 0 10px; }
-  .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:12px; margin-bottom:14px; }
-  .flow { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:12px 14px; }
-  .flow .who { font-size:13px; font-weight:700; color:var(--ink); }
-  .flow .amount { font-size:22px; font-weight:700; margin:2px 0; }
-  .flow.pay .amount { color:var(--pay); } .flow.get .amount { color:var(--get); }
-  .flow .what { font-size:13px; color:var(--muted); }
 
   .table-wrap { overflow-x:auto; }
   table { width:100%; border-collapse:collapse; font-size:14px; }
-  th, td { padding:8px 12px; border-bottom:1px solid #e6ebe7; text-align:right; vertical-align:top; }
-  th:first-child, td:first-child { text-align:left; }
-  td.base { text-align:left; color:var(--muted); font-size:13px; }
+  th, td { padding:7px 12px; border-bottom:1px solid #e6ebe7; text-align:right; vertical-align:top; white-space:nowrap; }
+  th:first-child, td:first-child { text-align:left; white-space:normal; }
+  td .base { display:block; color:var(--muted); font-size:12px; font-weight:400; }
   thead th { background:#e8f0ea; font-size:13px; }
   tbody tr:last-child td { border-bottom:0; }
   tr.total td { font-weight:700; background:#f2f7f3; border-top:2px solid #cfdcd2; }
@@ -109,6 +111,9 @@
   .wizard-nav { display:flex; gap:10px; margin:16px 0; align-items:center; flex-wrap:wrap; }
   .wizard-nav .spacer { flex:1; }
   .wizard-nav button { min-width:120px; }
+  .wizard-nav .extra { flex-basis:100%; display:flex; gap:16px; }
+  button.link { min-width:0; padding:4px 0; border:0; background:none; font-weight:400; text-decoration:underline; color:var(--muted); }
+  button.link:hover { background:none; color:var(--ink); }
   @media (max-width:620px) { .stepper li { font-size:0; } .stepper li::before { font-size:12px; } }
   @media (max-width:620px) { main { width:calc(100% - 16px); } .toolbar button { flex:1 1 auto; } .toolbar .spacer { display:none; } }
   @media print {
@@ -125,10 +130,9 @@
 
   <nav aria-label="Fortschritt"><ol class="stepper" id="stepper"></ol></nav>
   <div id="inputs"></div>
+  <div id="results"></div>
   <div class="wizard-nav" id="nav"></div>
   <span class="status" id="status" aria-live="polite"></span>
-
-  <div id="results"></div>
 
   <p class="notice" style="margin-top:24px">Die Berechnung folgt der 30/70-Verteilung nach Heizkostenverordnung. Sie ersetzt keine Rechts- oder Steuerberatung; Vertragsdetails, Eichfristen und Gebührenbescheide gesondert prüfen.</p>
 </main>
@@ -320,61 +324,64 @@ function compute(v) {
 }
 
 // ---------- Darstellung ----------
+const lbl = (label, base) => `<td>${label}${base ? `<span class="base">${base}</span>` : ""}</td>`;
 const row = (label, base, eg, og, cls = "") =>
-  `<tr class="${cls}"><td>${label}</td><td class="base">${base}</td>${cell(eg)}${cell(og)}${cell(eg + og)}</tr>`;
-const table = (head, body) => `<div class="table-wrap"><table><thead><tr>${head.map((h, i) => `<th${i === 1 ? ' style="text-align:left"' : ""}>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+  `<tr class="${cls}">${lbl(label, base)}${cell(eg)}${cell(og)}${cell(eg + og)}</tr>`;
+const table = (head, body) => `<div class="table-wrap"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
 const section = (title, inner, open = false) => `<details class="card" ${open ? "open" : ""}><summary>${title}</summary>${inner}</details>`;
-const flow = (cls, who, amount, what) => `<div class="flow ${cls}"><div class="who">${who}</div><div class="amount">${eur(amount)}</div><div class="what">${what}</div></div>`;
+const payment = (from, to, amount, what) =>
+  `<li><div><b>${from} zahlt an ${to}</b><span>${what}</span></div><strong>${eur(amount)}</strong></li>`;
 
-function balanceFlow(name, bal) {
+function gasPayment(name, cost, prepay, bal) {
+  const what = `Gas ${eur(cost)} − Vorauszahlung ${eur(prepay)}`;
   return bal >= 0
-    ? flow("pay", `${name} → Vermieter`, bal, "Nachzahlung Gas nach Abzug der Vorauszahlung")
-    : flow("get", `Vermieter → ${name}`, -bal, "Guthaben Gas (Vorauszahlung war höher)");
+    ? payment(name, "Vermieter", bal, `Nachzahlung: ${what}`)
+    : payment("Vermieter", name, -bal, `Guthaben: ${what}`);
 }
 
 function render(r) {
   const v = r.v;
-  const head5 = ["Position", "Zwischenwert", "EG", "OG", "Summe"];
+  const head5 = ["Position", "EG", "OG", "Gesamt"];
+  const row2 = (label, eg, og, cls = "") => `<tr class="${cls}"><td>${label}</td>${cell(eg)}${cell(og)}</tr>`;
 
   const overview = `
-    <div class="cards">
-      ${balanceFlow("EG", r.balEg)}
-      ${balanceFlow("OG", r.balOg)}
-      ${flow("pay", "OG → EG", r.ogToEg, `Erstattung Wasser/Abwasser ${eur(r.waterOg)} + Strom ${eur(r.elOg)}`)}
-      ${flow("neutral", "Vermieter trägt selbst", r.co2Landlord, `CO₂-Anteil Vermieter (${pct(r.stage.landlord)} der CO₂-Kosten)`)}
-    </div>
-    ${section("Kostenübersicht je Wohnung", table(head5, [
-      row("Gas ohne CO₂-Kosten", "30/70-Regel", r.gasEg, r.gasOg),
-      row("CO₂-Kosten Mieteranteil", `nach gelieferter Wärme`, r.co2Eg, r.co2Og),
-      row("Gas gesamt", "", r.gasTotEg, r.gasTotOg, "total"),
-      row("− Gas-Vorauszahlung", "bereits an Vermieter gezahlt", -v.gasPrepayEg, -v.gasPrepayOg),
-      row("Gas-Saldo gegenüber Vermieter", "positiv = Nachzahlung, negativ = Guthaben", r.balEg, r.balOg, "total"),
-      row("Wasser/Abwasser", "vom EG vorgelegt", r.waterEg, r.waterOg),
-      row("Strom", "vom EG vorgelegt", r.elEg, r.elOg),
-      row("Kostenanteil gesamt je Wohnung", "Gas + Wasser + Strom", r.totEg, r.totOg, "total"),
-    ].join("")), true)}`;
+    <h3>Zahlungen</h3>
+    <ul class="payments">
+      ${gasPayment("EG", r.gasTotEg, v.gasPrepayEg, r.balEg)}
+      ${gasPayment("OG", r.gasTotOg, v.gasPrepayOg, r.balOg)}
+      ${payment("OG", "EG", r.ogToEg, `Wasser/Abwasser ${eur(r.waterOg)} + Strom ${eur(r.elOg)}, vom EG vorgelegt`)}
+    </ul>
+    <h3>Kosten je Wohnung</h3>
+    <div class="panel">${table(["", "EG", "OG"], [
+      row2("Heizung und Warmwasser (Gas)", r.gasEg, r.gasOg),
+      row2("CO₂-Kosten (Mieteranteil)", r.co2Eg, r.co2Og),
+      row2("Wasser/Abwasser", r.waterEg, r.waterOg),
+      row2("Allgemeinstrom", r.elEg, r.elOg),
+      row2("Summe", r.totEg, r.totOg, "total"),
+    ].join(""))}</div>
+    <p class="small">Zusätzlich trägt der Vermieter ${eur(r.co2Landlord)} CO₂-Kosten selbst (${pct(r.stage.landlord)}, Stufe ${esc(r.stage.label)}).</p>`;
 
   const gas = table(head5, [
-    `<tr><td>Gaskosten laut Rechnung</td><td class="base">inkl. CO₂-Kosten</td><td></td><td></td><td>${eur(v.gasCost)}</td></tr>`,
-    `<tr><td>abzüglich CO₂-Kosten</td><td class="base">separat nach CO₂KostAufG</td><td></td><td></td><td>− ${eur(v.co2Cost)}</td></tr>`,
+    `<tr>${lbl("Gaskosten laut Rechnung", "inkl. CO₂-Kosten")}<td></td><td></td><td>${eur(v.gasCost)}</td></tr>`,
+    `<tr>${lbl("abzüglich CO₂-Kosten", "separat nach CO₂KostAufG")}<td></td><td></td><td>− ${eur(v.co2Cost)}</td></tr>`,
     row("Bereinigte Gaskosten", `${num(r.delivered)} kWh gelieferte Wärme`, r.gasEg, r.gasOg, "total"),
-    `<tr class="sep"><td colspan="5">Kostenblock Heizung</td></tr>`,
+    `<tr class="sep"><td colspan="4">Kostenblock Heizung</td></tr>`,
     row("Heizung gesamt", `${num(r.heatTotal)} kWh = ${pct(share(r.heatTotal, r.delivered))} der Wärme`, r.heatEgCost, r.heatOgCost),
     row("Grundkosten 30 %", `${eur(r.heatBasePool)} nach Wohnfläche (${pct(r.aEg)} / ${pct(r.aOg)})`, r.heatBaseEg, r.heatBaseOg, "sub"),
     row("Verbrauchskosten 70 %", `${eur(r.heatUsePool)} nach kWh (${num(v.heatEg)} / ${num(v.heatOg)})`, r.heatUseEg, r.heatUseOg, "sub"),
-    `<tr class="sep"><td colspan="5">Kostenblock Warmwasser</td></tr>`,
+    `<tr class="sep"><td colspan="4">Kostenblock Warmwasser</td></tr>`,
     row("Warmwasser gesamt", `${num(v.wwHeatTotal)} kWh = ${pct(share(v.wwHeatTotal, r.delivered))} der Wärme`, r.wwEgCost, r.wwOgCost),
     row("Grundkosten 30 %", `${eur(r.wwBasePool)} nach Wohnfläche (${pct(r.aEg)} / ${pct(r.aOg)})`, r.wwBaseEg, r.wwBaseOg, "sub"),
     row("Verbrauchskosten 70 %", `${eur(r.wwUsePool)} nach m³ (${num(v.wwEg)} / ${num(v.wwOg)})`, r.wwUseEg, r.wwUseOg, "sub"),
     row("Bereinigter Gasanteil je Wohnung", eur(r.netGas), r.gasEg, r.gasOg, "total"),
   ].join(""));
 
-  const co2 = table(["Position", "Zwischenwert", "Vermieter", "EG", "OG", "Summe"], [
-    `<tr><td>CO₂-Ausstoß Gebäude</td><td class="base" colspan="5">${num(v.co2Kg)} kg ÷ ${num(r.totalArea)} m² × 12 ÷ ${num(v.billingMonths, 0)} Monate = <b>${num(r.specCo2)} kg CO₂/m²/a</b></td></tr>`,
-    `<tr><td>Stufe CO₂KostAufG</td><td class="base" colspan="5">${esc(r.stage.label)} → Vermieter ${pct(r.stage.landlord)}, Mieter ${pct(r.stage.tenant)}</td></tr>`,
-    `<tr><td>Vermieteranteil</td><td class="base">trägt der Vermieter selbst</td>${cell(r.co2Landlord)}${cell(0)}${cell(0)}${cell(r.co2Landlord)}</tr>`,
-    `<tr><td>Mieteranteil</td><td class="base">${eur(r.co2Tenant)} nach Wärme (${pct(r.dsEg)} / ${pct(r.dsOg)}; ${num(r.dEg)} / ${num(r.dOg)} kWh)</td>${cell(0)}${cell(r.co2Eg)}${cell(r.co2Og)}${cell(r.co2Tenant)}</tr>`,
-    `<tr class="total"><td>CO₂-Kosten gesamt</td><td class="base">aus Gasrechnung herausgerechnet</td>${cell(r.co2Landlord)}${cell(r.co2Eg)}${cell(r.co2Og)}${cell(v.co2Cost)}</tr>`,
+  const co2 = table(["Position", "Vermieter", "EG", "OG", "Gesamt"], [
+    `<tr><td colspan="5">CO₂-Ausstoß Gebäude<span class="base">${num(v.co2Kg)} kg ÷ ${num(r.totalArea)} m² × 12 ÷ ${num(v.billingMonths, 0)} Monate = <b>${num(r.specCo2)} kg CO₂/m²/a</b></span></td></tr>`,
+    `<tr><td colspan="5">Stufe CO₂KostAufG<span class="base">${esc(r.stage.label)}: Vermieter ${pct(r.stage.landlord)}, Mieter ${pct(r.stage.tenant)}</span></td></tr>`,
+    `<tr>${lbl("Vermieteranteil", "trägt der Vermieter selbst")}${cell(r.co2Landlord)}${cell(0)}${cell(0)}${cell(r.co2Landlord)}</tr>`,
+    `<tr>${lbl("Mieteranteil", `${eur(r.co2Tenant)} nach Wärme (${pct(r.dsEg)} / ${pct(r.dsOg)})`)}${cell(0)}${cell(r.co2Eg)}${cell(r.co2Og)}${cell(r.co2Tenant)}</tr>`,
+    `<tr class="total">${lbl("CO₂-Kosten gesamt")}${cell(r.co2Landlord)}${cell(r.co2Eg)}${cell(r.co2Og)}${cell(v.co2Cost)}</tr>`,
   ].join(""));
 
   const water = table(head5, [
@@ -395,9 +402,9 @@ function render(r) {
   ].join(""));
 
   $("results").innerHTML = `
-    <div class="result-title"><h2>Ergebnis${v.period ? ` ${esc(v.period)}` : ""}</h2></div>
+    <h2>Ergebnis${v.period ? ` ${esc(v.period)}` : ""}</h2>
     ${overview}
-    <h3 style="margin:18px 0 8px">Rechenwege im Detail</h3>
+    <h3>Rechenwege</h3>
     ${section("1. Gas ohne CO₂-Kosten (Wärmemenge und 30/70-Regel)", gas)}
     ${section("2. CO₂-Kosten (CO₂-Kostenaufteilungsgesetz)", co2)}
     ${section("3. Wasser/Abwasser (Kaltwasser für Warmwasser/Heizung über EG)", water)}
@@ -476,7 +483,7 @@ function go(n) {
   $("nav").innerHTML = `
     ${n > 0 ? '<button id="back">← Zurück</button>' : ""}
     <span class="spacer"></span>
-    ${last ? '<button id="save">Werte speichern</button><button id="print">Drucken</button><button class="danger" id="clear">Gespeichertes löschen</button><button id="reset">Neu beginnen</button>'
+    ${last ? '<button id="print">Drucken</button><button class="primary" id="save">Werte speichern</button><div class="extra"><button class="link" id="reset">Neu beginnen</button><button class="link" id="clear">Gespeicherte Werte löschen</button></div>'
            : `<button class="primary" id="next">${n === groups.length - 1 ? "Ergebnis berechnen" : "Weiter →"}</button>`}`;
   if ($("back")) $("back").onclick = () => go(n - 1);
   if ($("next")) $("next").onclick = next;
