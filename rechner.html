@@ -159,15 +159,15 @@ const groups = [
   { title:"Gas", intro:"Angaben aus der Gasrechnung des Vermieters und die Abschläge der beiden Wohnungen.",
     sets:[
       { legend:"Gasrechnung", fields:[
-        { id:"gasCost", label:"Gaskosten gesamt", unit:"€", ph:"1800", req:1, help:"Rechnungsbetrag inklusive CO₂-Kosten." },
+        { id:"gasCost", label:"Gaskosten gesamt", unit:"€", ph:"1800,00", req:1, help:"Rechnungsbetrag inklusive CO₂-Kosten." },
       ]},
       { legend:"CO₂-Angaben auf der Gasrechnung", note:"Die CO₂-Kosten werden herausgerechnet und nach CO₂-Kostenaufteilungsgesetz zwischen Vermieter und Mietern geteilt. Leer lassen, wenn nicht ausgewiesen.", fields:[
-        { id:"co2Cost", label:"CO₂-Kosten", unit:"€", ph:"145" },
+        { id:"co2Cost", label:"CO₂-Kosten", unit:"€", ph:"145,00" },
         { id:"co2Kg", label:"CO₂-Ausstoß", unit:"kg", ph:"3200" },
       ]},
       { legend:"Gas-Vorauszahlungen im Jahr", note:"Summe der Abschläge an den Vermieter.", fields:[
-        { id:"gasPrepayEg", label:"EG", full:"Gas-Vorauszahlung EG", unit:"€", ph:"900" },
-        { id:"gasPrepayOg", label:"OG", full:"Gas-Vorauszahlung OG", unit:"€", ph:"900" },
+        { id:"gasPrepayEg", label:"EG", full:"Gas-Vorauszahlung EG", unit:"€", ph:"900,00" },
+        { id:"gasPrepayOg", label:"OG", full:"Gas-Vorauszahlung OG", unit:"€", ph:"900,00" },
       ]},
   ]},
   { title:"Wärme & Warmwasser", intro:"Verbrauch im Abrechnungszeitraum (Endstand minus Anfangsstand), nicht der Zählerstand.",
@@ -559,8 +559,16 @@ document.querySelectorAll("#stepper li").forEach(li => li.addEventListener("clic
 }));
 inputIds.forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter" && step < RESULT_STEP) next(); }));
 ["electricityTotal", "heatingElectricity", "lightShare"].forEach(id => $(id).addEventListener("input", renderPowerCheck));
+// Eurobeträge immer mit mindestens zwei Nachkommastellen anzeigen
+const euroIds = allFields.filter(f => f.unit?.startsWith("€")).map(f => f.id);
+function formatEuro(id) {
+  const n = parseNumber(id);
+  if ($(id).value.trim() && Number.isFinite(n)) $(id).value = n.toLocaleString("de-DE", { minimumFractionDigits:2, maximumFractionDigits:4, useGrouping:false });
+}
+euroIds.forEach(id => $(id).addEventListener("change", () => formatEuro(id)));
 
 loadValues();
+euroIds.forEach(formatEuro);
 renderPowerCheck();
 go(0);
 </script>
