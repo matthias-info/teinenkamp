@@ -107,6 +107,7 @@
   .calc.warn strong { color:var(--warn-ink); }
   .step .grid { padding:12px 0 0; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); }
   .field .help { margin-top:3px; color:var(--muted); font-size:12px; }
+  .field.row-start { grid-column-start:1; }
   .errors { margin-top:14px; padding:10px 14px; background:var(--pay-bg); border:1px solid #d6aaa8; color:var(--pay); border-radius:var(--radius); font-size:14px; }
   .wizard-nav { display:flex; gap:10px; margin:16px 0; align-items:center; flex-wrap:wrap; }
   .wizard-nav .spacer { flex:1; }
@@ -156,7 +157,7 @@ const groups = [
     { id:"gasCost", label:"Gaskosten gesamt", unit:"€", ph:"1800", req:1, help:"Gesamtbetrag inklusive CO₂-Kosten." },
     { id:"co2Cost", label:"CO₂-Kosten laut Gasrechnung", unit:"€", ph:"145", help:"Leer lassen, wenn nicht ausgewiesen." },
     { id:"co2Kg", label:"CO₂-Ausstoß laut Gasrechnung", unit:"kg", ph:"3200", help:"Wird für die Staffel benötigt, wenn CO₂-Kosten > 0." },
-    { id:"gasPrepayEg", label:"Gas-Vorauszahlung EG (Jahr)", unit:"€", ph:"900", help:"Summe der Abschläge des EG an den Vermieter." },
+    { id:"gasPrepayEg", label:"Gas-Vorauszahlung EG (Jahr)", unit:"€", ph:"900", newRow:1, help:"Summe der Abschläge des EG an den Vermieter." },
     { id:"gasPrepayOg", label:"Gas-Vorauszahlung OG (Jahr)", unit:"€", ph:"900", help:"Summe der Abschläge des OG an den Vermieter." },
   ]},
   { title:"Wärme & Warmwasser", intro:"Die Ablesewerte der Wärmemengen- und Warmwasserzähler für den Abrechnungszeitraum (Verbrauch, nicht Zählerstand).",
@@ -197,7 +198,7 @@ $("inputs").innerHTML = groups.map((g, gi) => `
     <p class="intro">${g.intro}</p>
     <p class="tip">${g.tip}</p>
     <div class="grid">${g.fields.map(f => `
-      <div class="field">
+      <div class="field${f.newRow ? " row-start" : ""}">
         <label for="${f.id}">${f.label}</label>
         <div class="input-wrap">
           <input id="${f.id}" ${f.text ? 'class="plain"' : 'inputmode="decimal"'} value="${f.value ?? ""}" placeholder="${f.ph ? "z. B. " + f.ph : ""}" autocomplete="off">
