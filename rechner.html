@@ -10,10 +10,10 @@
     --accent:#28685a; --accent-dark:#1f5147; --accent-soft:#e3efe8;
     --warn-bg:#fff8e8; --warn-line:#edd9ac; --warn-ink:#5c4216;
     --pay:#9e2f2f; --pay-bg:#fbeeee; --get:#1d6b3a; --get-bg:#e8f5ec;
-    --radius:12px;
+    --radius:4px;
   }
   * { box-sizing:border-box; }
-  body { margin:0; font:15px/1.45 system-ui,Arial,sans-serif; color:var(--ink); background:var(--bg); }
+  body { margin:0; font:15px/1.45 "Segoe UI",Arial,Helvetica,sans-serif; color:var(--ink); background:var(--bg); }
   main { width:min(1180px,calc(100% - 28px)); margin:0 auto; padding:24px 0 56px; }
   h1 { margin:0 0 6px; font-size:clamp(24px,3.5vw,34px); line-height:1.15; }
   h2 { margin:0; font-size:18px; }
@@ -26,7 +26,7 @@
     border:1px solid var(--line); border-radius:var(--radius); box-shadow:0 4px 14px rgba(0,0,0,.06); }
   .toolbar .spacer { flex:1; }
   .status { color:var(--accent-dark); font-size:13px; font-weight:600; min-height:1em; }
-  button { font:inherit; font-weight:600; padding:8px 14px; border-radius:8px; border:1px solid #aebbb3;
+  button { font:inherit; font-weight:600; padding:7px 14px; border-radius:3px; border:1px solid #aebbb3;
     background:#fff; color:var(--accent-dark); cursor:pointer; }
   button:hover { background:var(--accent-soft); }
   button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
@@ -37,7 +37,7 @@
   /* Inputs */
   details.card { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); margin-bottom:12px; overflow:hidden; }
   details.card > summary { cursor:pointer; list-style:none; padding:13px 16px; display:flex; align-items:center; gap:10px;
-    background:var(--accent-soft); font-weight:700; }
+    background:#eef2ef; font-weight:700; }
   details.card > summary::-webkit-details-marker { display:none; }
   details.card > summary::before { content:"▸"; transition:transform .15s; }
   details.card[open] > summary::before { transform:rotate(90deg); }
@@ -46,7 +46,7 @@
   .grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:14px 16px; padding:16px; }
   .field label { display:block; font-size:13px; font-weight:600; margin-bottom:4px; }
   .input-wrap { position:relative; }
-  input { width:100%; padding:9px 44px 9px 10px; border:1px solid #aebbb3; border-radius:8px; font:inherit; background:#fff; color:var(--ink); }
+  input { width:100%; padding:8px 50px 8px 9px; border:1px solid #aebbb3; border-radius:3px; font:inherit; background:#fff; color:var(--ink); }
   input.plain { padding-right:10px; }
   input:focus { outline:3px solid rgba(40,104,90,.2); border-color:var(--accent); }
   input.invalid { border-color:var(--pay); background:var(--pay-bg); }
@@ -54,14 +54,13 @@
   .hint { margin-top:3px; color:var(--muted); font-size:12px; }
 
   /* Results */
-  .notice { padding:11px 14px; background:var(--warn-bg); border:1px solid var(--warn-line); color:var(--warn-ink); border-radius:8px; font-size:14px; margin-bottom:12px; }
+  .notice { padding:10px 0 0; border-top:1px solid var(--line); color:var(--muted); font-size:13px; margin-bottom:12px; }
   .empty { padding:22px; text-align:center; color:var(--muted); background:var(--panel); border:1px dashed #aebbb3; border-radius:var(--radius); }
   .result-title { display:flex; justify-content:space-between; align-items:baseline; margin:22px 0 10px; }
   .cards { display:grid; grid-template-columns:repeat(auto-fit,minmax(250px,1fr)); gap:12px; margin-bottom:14px; }
-  .flow { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:14px 16px; border-left:6px solid var(--line); }
-  .flow.pay { border-left-color:var(--pay); } .flow.get { border-left-color:var(--get); } .flow.neutral { border-left-color:var(--accent); }
-  .flow .who { font-size:12px; font-weight:700; text-transform:uppercase; color:var(--muted); }
-  .flow .amount { font-size:26px; font-weight:800; margin:2px 0; }
+  .flow { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:12px 14px; }
+  .flow .who { font-size:13px; font-weight:700; color:var(--ink); }
+  .flow .amount { font-size:22px; font-weight:700; margin:2px 0; }
   .flow.pay .amount { color:var(--pay); } .flow.get .amount { color:var(--get); }
   .flow .what { font-size:13px; color:var(--muted); }
 
@@ -70,11 +69,11 @@
   th, td { padding:8px 12px; border-bottom:1px solid #e6ebe7; text-align:right; vertical-align:top; }
   th:first-child, td:first-child { text-align:left; }
   td.base { text-align:left; color:var(--muted); font-size:13px; }
-  thead th { background:#e8f0ea; font-size:12px; text-transform:uppercase; letter-spacing:.02em; }
+  thead th { background:#e8f0ea; font-size:13px; }
   tbody tr:last-child td { border-bottom:0; }
   tr.total td { font-weight:700; background:#f2f7f3; border-top:2px solid #cfdcd2; }
   tr.sub td:first-child { padding-left:28px; color:var(--muted); }
-  tr.sep td { background:#f7f9f7; font-weight:700; font-size:12px; text-transform:uppercase; color:var(--muted); text-align:left; }
+  tr.sep td { background:#f7f9f7; font-weight:700; font-size:13px; color:var(--muted); text-align:left; }
   .zero { color:#aab4ae; }
   .neg { color:var(--get); }
 
@@ -91,14 +90,22 @@
   .stepper li.done::before { content:"✓"; background:var(--accent); border-color:var(--accent); color:#fff; }
   .stepper li.done::after { background:var(--accent); }
   .stepper li.current { color:var(--ink); }
-  .stepper li.current::before { border-color:var(--accent); color:var(--accent-dark); box-shadow:0 0 0 4px rgba(40,104,90,.15); }
-  .step { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:20px; }
-  .step h2 { font-size:22px; margin-bottom:6px; }
-  .step .intro { color:var(--muted); margin-bottom:10px; max-width:780px; }
-  .step .tip { background:var(--accent-soft); border-radius:8px; padding:10px 12px; font-size:13px; margin-bottom:6px; max-width:780px; }
+  .stepper li.current::before { border-color:var(--accent); background:var(--accent-soft); color:var(--accent-dark); }
+  .stepper li.finished { color:#23803d; }
+  .stepper li.finished::before { content:"✓"; background:#2e9e4f; border-color:#2e9e4f; color:#fff; }
+  .step { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px; }
+  .step h2 { font-size:19px; margin-bottom:6px; }
+  .step .intro { margin-bottom:8px; max-width:780px; }
+  .step .tip { border-left:3px solid var(--line); padding:2px 10px; color:var(--muted); font-size:13px; margin-bottom:6px; max-width:780px; }
+  .calc { margin-top:16px; max-width:780px; font-size:14px; }
+  .calc table { font-size:14px; }
+  .calc td { padding:5px 10px; }
+  .calc .note { margin:8px 0 0; color:var(--muted); font-size:13px; }
+  .calc.warn { border:1px solid var(--warn-line); background:var(--warn-bg); padding:10px 12px; border-radius:var(--radius); }
+  .calc.warn strong { color:var(--warn-ink); }
   .step .grid { padding:12px 0 0; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); }
   .field .help { margin-top:3px; color:var(--muted); font-size:12px; }
-  .errors { margin-top:14px; padding:10px 14px; background:var(--pay-bg); border:1px solid #d6aaa8; color:var(--pay); border-radius:8px; font-size:14px; }
+  .errors { margin-top:14px; padding:10px 14px; background:var(--pay-bg); border:1px solid #d6aaa8; color:var(--pay); border-radius:var(--radius); font-size:14px; }
   .wizard-nav { display:flex; gap:10px; margin:16px 0; align-items:center; flex-wrap:wrap; }
   .wizard-nav .spacer { flex:1; }
   .wizard-nav button { min-width:120px; }
@@ -114,16 +121,16 @@
 <body>
 <main>
   <h1>Heizkosten- und Nebenkostenrechner EG/OG</h1>
-  <p class="lede">Zwei Wohnungen, zentrale Gasheizung. Der Vermieter zahlt Gas, das EG zahlt Wasser/Abwasser und Allgemeinstrom. Schritt für Schritt: Zuerst Wohnungen, dann Gasrechnung, Zähler, Wasser und Strom – am Ende bekommst du die Aufteilung und die Zahlungsflüsse.</p>
+  <p class="lede">Zwei Wohnungen, zentrale Gasheizung. Gas rechnet der Vermieter ab; Wasser/Abwasser und Allgemeinstrom laufen über die Zähler des EG. Die Eingaben erfolgen in fünf Schritten, danach folgen Aufteilung und Zahlungen.</p>
 
-  <ol class="stepper" id="stepper"></ol>
+  <nav aria-label="Fortschritt"><ol class="stepper" id="stepper"></ol></nav>
   <div id="inputs"></div>
   <div class="wizard-nav" id="nav"></div>
   <span class="status" id="status" aria-live="polite"></span>
 
   <div id="results"></div>
 
-  <p class="notice" style="margin-top:24px">Hinweis: Die Berechnung bildet die 30/70-Verteilung nach Heizkostenverordnung praxisnah ab, ersetzt aber keine Rechts- oder Steuerberatung. Vertragsdetails, Eichfristen, Betriebskostenvereinbarung und lokale Gebührenbescheide bitte gesondert prüfen.</p>
+  <p class="notice" style="margin-top:24px">Die Berechnung folgt der 30/70-Verteilung nach Heizkostenverordnung. Sie ersetzt keine Rechts- oder Steuerberatung; Vertragsdetails, Eichfristen und Gebührenbescheide gesondert prüfen.</p>
 </main>
 
 <script>
@@ -164,11 +171,12 @@ const groups = [
     { id:"freshPrice", label:"Frischwasserpreis", unit:"€/m³", ph:"2,30", req:1, help:"Laut Wasserrechnung." },
     { id:"wastePrice", label:"Abwasserpreis", unit:"€/m³", ph:"3,10", req:1, help:"Laut Gebührenbescheid." },
   ]},
-  { title:"Strom über EG", intro:"Der Allgemeinstrom läuft über den Zähler des EG und enthält auch den Strom der Heizung.",
-    tip:"Der Heizungsstrom wird abgezogen und nach gelieferter Wärme verteilt, der Rest-Allgemeinstrom 50/50.",
+  { title:"Strom über EG", intro:"Der Allgemeinstrom läuft über den Zähler des EG. Dieser Zähler misst alles: Heizung (Brenner, Pumpe, Regelung) und Beleuchtung.",
+    tip:"Der Heizungsstrom wird abgezogen und nach gelieferter Wärme verteilt, der Rest (Beleuchtung) 50/50. Der App-Wert ist nur geschätzt und wird bei Bedarf auf den Zähler begrenzt, siehe unten.",
     fields:[
-    { id:"electricityTotal", label:"Allgemeinstrom (Zählerstand gesamt)", unit:"kWh", ph:"520", req:1, help:"Gesamtverbrauch inkl. Heizungsstrom." },
-    { id:"heatingElectricity", label:"Heizungsstrom laut App", unit:"kWh", ph:"180", req:1, help:"0 eintragen, falls unbekannt." },
+    { id:"electricityTotal", label:"Allgemeinstrom (Zählerstand gesamt)", unit:"kWh", ph:"176", req:1, help:"Verbrauch laut Zähler, inkl. Heizung." },
+    { id:"heatingElectricity", label:"Heizungsstrom laut App", unit:"kWh", ph:"220", req:1, help:"0 eintragen, falls unbekannt." },
+    { id:"lightShare", label:"Anteil Beleuchtung am Zähler", unit:"%", value:"10", req:1, help:"Mindestanteil, der nicht der Heizung zugerechnet wird. Herleitung unten." },
     { id:"electricityPrice", label:"Strompreis", unit:"€/kWh", ph:"0,36", req:1, help:"Brutto, laut Stromrechnung." },
   ]},
 ];
@@ -183,7 +191,7 @@ $("inputs").innerHTML = groups.map((g, gi) => `
   <section class="step" id="step${gi}" hidden>
     <h2>Schritt ${gi + 1}: ${g.title}</h2>
     <p class="intro">${g.intro}</p>
-    <div class="tip">💡 ${g.tip}</div>
+    <p class="tip">${g.tip}</p>
     <div class="grid">${g.fields.map(f => `
       <div class="field">
         <label for="${f.id}">${f.label}</label>
@@ -194,6 +202,7 @@ $("inputs").innerHTML = groups.map((g, gi) => `
         <div class="help">${f.help}</div>
       </div>`).join("")}
     </div>
+    ${g.fields.some(f => f.id === "heatingElectricity") ? '<div class="calc" id="elCheck" aria-live="polite"></div>' : ""}
     <div class="errors" id="err${gi}" hidden></div>
   </section>`).join("");
 $("stepper").innerHTML = [...groups.map(g => g.title), "Ergebnis"].map((t, i) => `<li data-i="${i}">${t}</li>`).join("");
@@ -235,7 +244,8 @@ function validate(v) {
   for (const id of ["co2Cost", "co2Kg", "gasPrepayEg", "gasPrepayOg"]) if (v[id] < 0) e.push([id, `${labelOf[id]} darf nicht negativ sein.`]);
   if (v.co2Cost > v.gasCost) e.push(["co2Cost", "CO₂-Kosten dürfen nicht höher sein als die Gaskosten."]);
   if (v.co2Cost > 0 && v.co2Kg <= 0) e.push(["co2Kg", "Für die CO₂-Aufteilung bitte den CO₂-Ausstoß eintragen."]);
-  if (v.heatingElectricity > v.electricityTotal) e.push(["heatingElectricity", "Heizungsstrom ist größer als der gesamte Zählerstand."]);
+  if (v.lightShare < 0 || v.lightShare > 100) e.push(["lightShare", "Anteil Beleuchtung muss zwischen 0 und 100 % liegen."]);
+  if (v.heatingElectricity < 0) e.push(["heatingElectricity", "Heizungsstrom darf nicht negativ sein."]);
   if (v.feedWater < v.wwEg + v.wwOg) e.push(["feedWater", "Zwischenzähler ist kleiner als die Summe der Warmwasserzähler."]);
   if (v.gasCost > 0 && v.heatEg + v.heatOg + v.wwHeatTotal <= 0) e.push(["heatEg", "Mindestens eine Wärmemenge muss eingetragen sein."]);
   if (v.wwHeatTotal > 0 && v.wwEg + v.wwOg <= 0) e.push(["wwEg", "Warmwasserzähler EG/OG fehlen."]);
@@ -243,6 +253,18 @@ function validate(v) {
 }
 
 // ---------- Berechnung (reine Logik) ----------
+// Die App schätzt den Heizungsstrom nur. Der Zähler ist die gemessene Obergrenze,
+// davon wird ein Mindestanteil für die Beleuchtung freigehalten.
+function heatingPower(v) {
+  const heatCap = Math.max(0, v.electricityTotal * (1 - v.lightShare / 100));
+  const heatKwh = Math.min(v.heatingElectricity, heatCap);
+  return {
+    heatCap, heatKwh,
+    heatCorrected: v.heatingElectricity > heatCap,
+    heatFactor: v.heatingElectricity > 0 ? heatKwh / v.heatingElectricity : 1,
+  };
+}
+
 function compute(v) {
   const r = { v };
   r.totalArea = v.areaEg + v.areaOg;
@@ -275,9 +297,10 @@ function compute(v) {
   r.waterEg = v.wwEg * (v.freshPrice + v.wastePrice) + (r.refillFresh + r.refillWaste) / 2;
   r.waterOg = v.wwOg * (v.freshPrice + v.wastePrice) + (r.refillFresh + r.refillWaste) / 2;
 
-  r.restKwh = Math.max(0, v.electricityTotal - v.heatingElectricity);
+  Object.assign(r, heatingPower(v));
+  r.restKwh = Math.max(0, v.electricityTotal - r.heatKwh);
   r.elTotalCost = v.electricityTotal * v.electricityPrice;
-  r.elHeatCost = v.heatingElectricity * v.electricityPrice;
+  r.elHeatCost = r.heatKwh * v.electricityPrice;
   r.elRestCost = r.restKwh * v.electricityPrice;
   r.dEg = v.heatEg + v.wwHeatTotal * r.wsEg; r.dOg = v.heatOg + v.wwHeatTotal * r.wsOg;
   r.dsEg = share(r.dEg, r.dEg + r.dOg); r.dsOg = share(r.dOg, r.dEg + r.dOg);
@@ -364,8 +387,10 @@ function render(r) {
 
   const power = table(head5, [
     row("Allgemeinstrom (Zählerstand gesamt)", `${num(v.electricityTotal)} kWh × ${eur(v.electricityPrice)}/kWh`, r.elEg, r.elOg),
-    row("davon Heizungsstrom (abgezogen)", `${num(v.heatingElectricity)} kWh, nach Wärme (${pct(r.dsEg)} / ${pct(r.dsOg)})`, r.elHeatEg, r.elHeatOg, "sub"),
-    row("davon Rest-Allgemeinstrom", `${num(r.restKwh)} kWh, 50/50`, r.elRestCost / 2, r.elRestCost / 2, "sub"),
+    row("davon Heizungsstrom (abgezogen)", r.heatCorrected
+      ? `${num(r.heatKwh)} kWh (App ${num(v.heatingElectricity)} kWh × ${pct(r.heatFactor)} korrigiert), nach Wärme (${pct(r.dsEg)} / ${pct(r.dsOg)})`
+      : `${num(r.heatKwh)} kWh, nach Wärme (${pct(r.dsEg)} / ${pct(r.dsOg)})`, r.elHeatEg, r.elHeatOg, "sub"),
+    row("davon Beleuchtung", `${num(r.restKwh)} kWh, 50/50`, r.elRestCost / 2, r.elRestCost / 2, "sub"),
     row("Strom, zunächst vom EG bezahlt", eur(r.elTotalCost), r.elEg, r.elOg, "total"),
   ].join(""));
 
@@ -373,10 +398,39 @@ function render(r) {
     <div class="result-title"><h2>Ergebnis${v.period ? ` ${esc(v.period)}` : ""}</h2></div>
     ${overview}
     <h3 style="margin:18px 0 8px">Rechenwege im Detail</h3>
-    ${section("1 · Gas ohne CO₂-Kosten (Wärmemenge und 30/70-Regel)", gas)}
-    ${section("2 · CO₂-Kosten (CO₂-Kostenaufteilungsgesetz)", co2)}
-    ${section("3 · Wasser/Abwasser (Kaltwasser für Warmwasser/Heizung über EG)", water)}
-    ${section("4 · Strom (Allgemeinstrom über EG, Heizungsstrom abgezogen)", power)}`;
+    ${section("1. Gas ohne CO₂-Kosten (Wärmemenge und 30/70-Regel)", gas)}
+    ${section("2. CO₂-Kosten (CO₂-Kostenaufteilungsgesetz)", co2)}
+    ${section("3. Wasser/Abwasser (Kaltwasser für Warmwasser/Heizung über EG)", water)}
+    ${section("4. Strom (Allgemeinstrom über EG, Heizungsstrom abgezogen)", power)}`;
+}
+
+function renderPowerCheck() {
+  const box = $("elCheck");
+  if (!box) return;
+  const v = collect();
+  if ([v.electricityTotal, v.heatingElectricity, v.lightShare].some(Number.isNaN) || v.electricityTotal <= 0) {
+    box.className = "calc"; box.innerHTML = ""; return;
+  }
+  const p = heatingPower(v);
+  const rows = [
+    ["Zähler Allgemeinstrom (gemessen)", `${num(v.electricityTotal, 1)} kWh`],
+    [`− Mindestanteil Beleuchtung ${num(v.lightShare, 0)} %`, `${num(v.electricityTotal - p.heatCap, 1)} kWh`],
+    ["= Obergrenze Heizungsstrom", `${num(p.heatCap, 1)} kWh`],
+    ["Heizungsstrom laut App", `${num(v.heatingElectricity, 1)} kWh`],
+    ["Korrekturquote App-Wert", p.heatCorrected ? `<strong>${pct(p.heatFactor)}</strong>` : "keine Korrektur (100 %)"],
+    ["Heizungsstrom in der Abrechnung", `<strong>${num(p.heatKwh, 1)} kWh</strong>`],
+    ["Beleuchtung (50/50)", `${num(v.electricityTotal - p.heatKwh, 1)} kWh`],
+  ].map(([a, b]) => `<tr><td>${a}</td><td>${b}</td></tr>`).join("");
+  box.className = p.heatCorrected ? "calc warn" : "calc";
+  box.innerHTML = `
+    <h3>${p.heatCorrected ? "<strong>App-Wert liegt über dem Zähler – wird korrigiert</strong>" : "Plausibilitätsprüfung Heizungsstrom"}</h3>
+    <table><tbody>${rows}</tbody></table>
+    <p class="note">Herleitung des Standardwerts 10 %: Beleuchtung sind 4 Lampen und die Hausbeleuchtung, alles über Bewegungsmelder.
+    LED-Lampen (ca. 8–10 W) mit wenigen Minuten Einschaltzeit pro Tag kommen auf rund 5–8 kWh im Jahr, der Standby
+    der Bewegungsmelder (ca. 0,1–0,3 W je Melder) auf rund 5–10 kWh. Zusammen etwa 10–18 kWh, das sind bei rund
+    190 kWh Jahresverbrauch ca. 10 %. Die App misst den Heizungsstrom nicht, sondern schätzt ihn aus Leistungsdaten;
+    der geeichte Zähler hat Vorrang. Liegt der App-Wert über der Obergrenze, wird er auf die Obergrenze gekürzt
+    (Korrekturquote = Obergrenze ÷ App-Wert), sonst unverändert übernommen.</p>`;
 }
 
 function stepErrors(i) {
@@ -410,7 +464,8 @@ function go(n) {
   $("inputs").hidden = n === RESULT_STEP;
   $("results").hidden = n !== RESULT_STEP;
   document.querySelectorAll("#stepper li").forEach((li, i) => {
-    li.className = i < n ? "done" : i === n ? "current" : "";
+    li.className = i < n ? "done" : i === n ? (n === RESULT_STEP ? "finished" : "current") : "";
+    if (i === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
   });
   if (n === RESULT_STEP) {
     const bad = firstBadStep();
@@ -466,8 +521,10 @@ document.querySelectorAll("#stepper li").forEach(li => li.addEventListener("clic
   if (i < step) go(i);
 }));
 inputIds.forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter" && step < RESULT_STEP) next(); }));
+["electricityTotal", "heatingElectricity", "lightShare"].forEach(id => $(id).addEventListener("input", renderPowerCheck));
 
 loadValues();
+renderPowerCheck();
 go(0);
 </script>
 </body>
