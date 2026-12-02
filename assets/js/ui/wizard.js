@@ -85,8 +85,40 @@ function updateStepper(n, values) {
     li.className = i < n ? "done" : i === n ? (n === RESULT_STEP ? "finished" : "current") : i <= furthest ? "reached" : "";
     if (i === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
   });
-  // On phones the step list scrolls sideways: keep the current step in view
-  document.querySelector("#stepper [aria-current]")?.scrollIntoView?.({ block: "nearest", inline: "center" });
+  renderStepMenu(n, values, total);
+}
+
+/** Phones: label of the current step plus the full list of steps behind it. */
+function renderStepMenu(n, values, total) {
+  const titles = [...STEPS.map(s => s.title), "Ergebnis"];
+  let position = 0, current = 0;
+  $("step-menu").innerHTML = titles.map((title, i) => {
+    if (!isStepActive(i, values)) return "";
+    position++;
+    if (i === n) current = position;
+    const state = i < n ? "done" : i === n ? "current" : i <= furthest ? "reached" : "locked";
+    const mark = state === "done" ? "✓" : position;
+    return `<li><button type="button" class="${state}" data-i="${i}"${state === "locked" ? " disabled" : ""}><span class="no">${mark}</span>${escapeHtml(title)}</button></li>`;
+  }).join("");
+  $("step-toggle-label").textContent = `Schritt ${current} von ${total} · ${titles[n]}`;
+}
+
+function closeStepMenu() {
+  $("step-menu").hidden = true;
+  $("step-toggle").setAttribute("aria-expanded", "false");
+}
+
+/** Menu and step list: back to any earlier step, or forward to a step reached before (steps in between must be valid). */
+function navigateTo(target) {
+  closeStepMenu();
+  if (target === step || target > furthest || !isStepActive(target, readValues())) return;
+  if (target < step) { go(target); return; }
+  for (let i = step; i < target; i++) {
+    const errors = stepErrors(i);
+    if (errors.length) { go(i); showStepErrors(i, errors); return; }
+  }
+  saveValues({ silent: true });
+  go(target);
 }
 
 /** One PDF button per tenancy (EG and OG, or every tenant after a change). */
@@ -188,18 +220,16 @@ function focusField(id) {
 // ---------- Start ----------
 
 export function initWizard() {
-  // Menu: back to any earlier step, or forward to any step reached before (only if the steps in between are valid).
-  document.querySelectorAll("#stepper li").forEach(li => li.addEventListener("click", () => {
-    const target = +li.dataset.i;
-    if (target === step || target > furthest || !isStepActive(target, readValues())) return;
-    if (target < step) { go(target); return; }
-    for (let i = step; i < target; i++) {
-      const errors = stepErrors(i);
-      if (errors.length) { go(i); showStepErrors(i, errors); return; }
-    }
-    saveValues({ silent: true });
-    go(target);
-  }));
+  document.querySelectorAll("#stepper li").forEach(li => li.addEventListener("click", () => navigateTo(+li.dataset.i)));
+  $("step-menu").addEventListener("click", event => {
+    const button = event.target.closest("button[data-i]");
+    if (button) navigateTo(+button.dataset.i);
+  });
+  $("step-toggle").addEventListener("click", () => {
+    const open = $("step-menu").hidden;
+    $("step-menu").hidden = !open;
+    $("step-toggle").setAttribute("aria-expanded", String(open));
+  });
 
   // The year in "Bezeichnung" pre-fills the period dates, and the dates set the duration
   // (registered before the generic handlers below, so re-validation sees the new values).

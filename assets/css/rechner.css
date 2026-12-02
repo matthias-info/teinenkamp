@@ -63,6 +63,9 @@ main { min-width:0; display:flex; flex-direction:column; padding:40px clamp(20px
 .stepper li.current::before { background:#fff; border-color:#fff; color:var(--side); }
 .stepper li.finished { color:#fff; }
 
+/* Phone-only step line and list (hidden on desktop, where the sidebar lists all steps) */
+.step-toggle, .step-menu { display:none; }
+
 /* ---------- Buttons ---------- */
 button { font:inherit; font-weight:600; min-height:var(--control-h); padding:0 18px; border-radius:var(--radius-sm); border:1px solid var(--line-strong);
   background:#fff; color:var(--accent-dark); cursor:pointer; transition:background .15s, border-color .15s, box-shadow .15s; }
@@ -204,9 +207,23 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .brand p, .side-foot { display:none; }
   .brand h1 { font-size:15px; }
   .brand-icon { width:32px; height:32px; }
+  .step-toggle { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:40px; margin-top:10px; padding:0 2px; border:0; border-radius:0; background:none; color:#fff; font-size:15px; font-weight:700; text-align:left; }
+  .step-toggle:hover { background:none; }
+  .step-toggle .chev { flex:none; width:9px; height:9px; margin:-4px 4px 0 0; border-right:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(45deg); transition:transform .15s; }
+  .step-toggle[aria-expanded="true"] .chev { margin-top:4px; transform:rotate(-135deg); }
+  .step-menu { display:block; list-style:none; margin:6px 0 4px; padding:6px; background:rgba(255,255,255,.1); border-radius:10px; }
+  .step-menu button { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; min-height:44px; padding:0 10px; border:0; border-radius:8px; background:none; color:#fff; font-size:15px; font-weight:600; text-align:left; }
+  .step-menu button:hover { background:rgba(255,255,255,.1); }
+  .step-menu .no { flex:none; display:grid; place-items:center; width:26px; height:26px; border-radius:50%; border:2px solid rgba(255,255,255,.6); font-size:12px; font-weight:700; }
+  .step-menu .done .no { background:#3f9d86; border-color:#3f9d86; }
+  .step-menu .current { background:rgba(255,255,255,.16); }
+  .step-menu .current .no { background:#fff; border-color:#fff; color:var(--side); }
+  .step-menu .locked { color:rgba(255,255,255,.5); cursor:default; }
+  .step-menu .locked:hover { background:none; }
+  .step-menu .locked .no { border-color:rgba(255,255,255,.3); }
   /* Phones: the step list becomes a slim segmented progress bar (one segment per step) */
   .brand { align-items:center; }
-  .stepper { flex-direction:row; gap:6px; margin:6px 0 0; padding:0; }
+  .stepper { flex-direction:row; gap:6px; margin:2px 0 0; padding:0; }
   .stepper li, .stepper li.current, .stepper li.reached:hover, .stepper li.done:hover { display:block; flex:1 1 0; min-height:0; height:26px; padding:0; background:none; font-size:0; border-radius:0; }
   .stepper li::before, .stepper li.done::before, .stepper li.finished::before, .stepper li.reached::before, .stepper li.current::before {
     content:""; left:0; right:0; top:10px; width:auto; height:6px; margin:0; border:0; border-radius:3px; background:rgba(255,255,255,.28); }
