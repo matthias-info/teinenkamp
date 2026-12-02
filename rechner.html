@@ -699,8 +699,9 @@ function buildPdf(r, unit) {
     doc.text(s, x, y, { align });
   };
   // Grauer Abschnittsbalken wie bei ista/Techem
-  const band = title => {
-    ensure(18); y += 3;
+  // keep = Höhe des ganzen Abschnitts (mm): passt er nicht mehr, beginnt er auf neuer Seite
+  const band = (title, keep = 18) => {
+    ensure(keep + 3); y += 3;
     doc.setFillColor(K.band); doc.rect(L, y - 4.2, W, 6, "F");
     font(9, "bold", K.black); doc.text(S(title), L + 2, y);
     y += 5;
@@ -709,7 +710,7 @@ function buildPdf(r, unit) {
   const table = ({ totals = [], lines = true, ...opts }) => {
     doc.autoTable({
       startY:y, margin:{ left:L, right:210 - RGT, top:TOP, bottom:297 - BOTTOM },
-      theme:"plain",
+      theme:"plain", pageBreak:"avoid", rowPageBreak:"avoid",
       styles:{ font:"helvetica", fontSize:8.3, cellPadding:{ top:1.25, bottom:1.25, left:1.6, right:1.6 }, textColor:K.text, lineWidth:0 },
       headStyles:{ fontStyle:"bold", textColor:K.black, fontSize:7.8 },
       ...opts,
@@ -826,7 +827,7 @@ function buildPdf(r, unit) {
   if (!co2Given) missing.add("CO2-Kosten und CO2-Ausstoß laut Gasrechnung");
   const phR = label => ({ content:`[${label}]`, styles:{ ...PH, halign:"right" } });
 
-  band("1  Gesamtkosten der Heizungs- und Warmwasseranlage");
+  band("1  Gesamtkosten der Heizungs- und Warmwasseranlage", 45);
   table({
     head:[["Kostenart", { content:"EUR", styles:{ halign:"right" } }]],
     columnStyles:{ 1:{ halign:"right", cellWidth:35 } },
@@ -840,7 +841,7 @@ function buildPdf(r, unit) {
   kv([["Brennstoffverbrauch Erdgas", numCell("gasKwh", x => `${num(x, 0)} kWh`, "Gasverbrauch laut Rechnung (kWh)")],
       ["Abgegebene Wärme (Wärmemengenzähler)", `${num(r.delivered, 0)} kWh`]]);
 
-  band("2  Aufteilung auf Heizung und Warmwasser (§ 9 HeizkostenV)");
+  band("2  Aufteilung auf Heizung und Warmwasser (§ 9 HeizkostenV)", 40);
   para("Die auf die Warmwasserbereitung entfallende Wärmemenge wird mit einem Wärmemengenzähler gemessen.", { size:8, gray:K.grey, gap:1 });
   table({
     head:[["", { content:"kWh", styles:{ halign:"right" } }, { content:"Anteil %", styles:{ halign:"right" } }, { content:"EUR", styles:{ halign:"right" } }]],
@@ -853,7 +854,7 @@ function buildPdf(r, unit) {
     ],
   });
 
-  band("3  Verteilung auf Ihre Nutzeinheit (§§ 7, 8 HeizkostenV)");
+  band("3  Verteilung auf Ihre Nutzeinheit (§§ 7, 8 HeizkostenV)", 58);
   const up = (pool, units) => (units > 0 ? N(pool / units, 6) : "-");
   table({
     styles:{ font:"helvetica", fontSize:7.8, cellPadding:{ top:1.25, bottom:1.25, left:1.3, right:1.3 }, textColor:K.text, lineWidth:0 },
@@ -873,7 +874,7 @@ function buildPdf(r, unit) {
 
   // ================= Seite 3: CO2 und Verbrauchsinformationen =================
   doc.addPage(); y = TOP;
-  band("4  Aufteilung der CO2-Kosten (CO2KostAufG)");
+  band("4  Aufteilung der CO2-Kosten (CO2KostAufG)", 58);
   table({
     head:[["", { content:"Wert", styles:{ halign:"right" } }]],
     columnStyles:{ 1:{ halign:"right", cellWidth:45 } },
@@ -890,7 +891,7 @@ function buildPdf(r, unit) {
     ],
   });
 
-  band("5  Verbrauchsinformationen (§ 6a HeizkostenV)");
+  band("5  Verbrauchsinformationen (§ 6a HeizkostenV)", 52);
   const prevGiven = given(u.prevId), prev = v[u.prevId];
   table({
     head:[["", { content:"Wert", styles:{ halign:"right" } }]],
@@ -905,7 +906,7 @@ function buildPdf(r, unit) {
       ["Treibhausgasemissionen Ihrer Nutzeinheit (anteilig)", co2Given ? S(`${num(v.co2Kg * u.ds, 0)} kg CO2`) : phR("CO2-Ausstoß")],
     ],
   });
-  font(8, "bold", K.black); ensure(8); doc.text("Steuern, Abgaben und Zölle in den Brennstoffkosten (Gebäude)", L, y + 1); y += 2.5;
+  font(8, "bold", K.black); ensure(32); doc.text("Steuern, Abgaben und Zölle in den Brennstoffkosten (Gebäude)", L, y + 1); y += 2.5;
   const taxCell = (id, label) => (c => isMissing(c) ? { ...c, styles:{ ...PH, halign:"right" } } : c)(numCell(id, x => num(x), label));
   table({
     head:[["", { content:"EUR", styles:{ halign:"right" } }]],
@@ -918,14 +919,14 @@ function buildPdf(r, unit) {
   });
   para("Vorjahreswerte sind nicht witterungsbereinigt. Der Wärmeverbrauch für Warmwasser ist Ihnen anteilig nach Ihrem Warmwasserverbrauch zugeordnet.", { size:7.3, gray:K.grey, gap:3 });
 
-  band("6  Informationen und Kontakte");
+  band("6  Informationen und Kontakte", 28);
   kv([
     ["Energieberatung", "Verbraucherzentrale Energieberatung, www.verbraucherzentrale-energieberatung.de"],
     ["Energieagentur", "Deutsche Energie-Agentur (dena), www.dena.de"],
     ["Streitbeilegung", "Universalschlichtungsstelle des Bundes, Zentrum für Schlichtung e. V., Straßburger Straße 8, 77694 Kehl am Rhein, www.verbraucher-schlichter.de"],
   ], 40);
 
-  band("Anlage  Wasser/Abwasser und Allgemeinstrom (nicht Teil der Heizkostenabrechnung)");
+  band("Anlage  Wasser/Abwasser und Allgemeinstrom (nicht Teil der Heizkostenabrechnung)", 62);
   para("Diese Kosten laufen über die Zähler des EG. Das EG legt sie vor, das OG erstattet seinen Anteil.", { size:8, gray:K.grey, gap:1 });
   table({
     head:[["Position", { content:"EG EUR", styles:{ halign:"right" } }, { content:"OG EUR", styles:{ halign:"right" } }]],
