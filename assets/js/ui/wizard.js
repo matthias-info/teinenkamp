@@ -70,10 +70,13 @@ export function nextActiveStep(from, dir) {
 }
 
 function updateStepper(n, values) {
+  // "Schritt n von N" counts only the active steps, including the result as the last one
+  const total = STEPS.filter((_, i) => isStepActive(i, values)).length + 1;
   let number = 0;
   STEPS.forEach((_, i) => {
     $("step" + i).hidden = i !== n;
     if (isStepActive(i, values)) $("step" + i).querySelector(".step-no").textContent = ++number;
+    $("step" + i).querySelector(".step-total").textContent = total;
   });
   $("inputs").hidden = n === RESULT_STEP;
   $("results").hidden = n !== RESULT_STEP;

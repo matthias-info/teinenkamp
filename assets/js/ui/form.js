@@ -52,7 +52,8 @@ const sectionHtml = (section, stepIndex, sectionIndex) => `
 
 const stepHtml = (step, index) => `
     <section class="step" id="step${index}" hidden>
-      <h2>Schritt <span class="step-no">${index + 1}</span>: ${step.title}</h2>
+      <p class="eyebrow">Schritt <span class="step-no">${index + 1}</span> von <span class="step-total"></span></p>
+      <h2>${step.title}</h2>
       <p class="intro">${step.intro}</p>
       ${step.sections.map((section, sectionIndex) => sectionHtml(section, index, sectionIndex)).join("")}
       <div class="errors" id="err${index}" hidden></div>

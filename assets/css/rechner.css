@@ -4,7 +4,7 @@
 :root {
   --bg:#f4f6f5; --panel:#fff; --ink:#1c2824; --muted:#5d6b65; --line:#dde4df; --line-strong:#b9c6be;
   --accent:#28685a; --accent-dark:#1f5147; --accent-soft:#e6f1ec;
-  --side:#14302a; --side-ink:#e8f1ed; --side-muted:#93b0a5; --side-line:rgba(255,255,255,.22);
+  --side:#14302a; --side-ink:#e8f1ed; --side-muted:#dbe8e2; --side-line:rgba(255,255,255,.55);
   --warn-bg:#fff8e8; --warn-line:#edd9ac; --warn-ink:#5c4216;
   --pay:#9e2f2f; --pay-bg:#fbeeee; --get:#1d6b3a; --get-bg:#e8f5ec;
   --radius:10px; --radius-sm:8px;
@@ -16,6 +16,8 @@
 * { box-sizing:border-box; }
 body { margin:0; font:15px/1.5 var(--font); color:var(--ink); background:var(--bg); -webkit-font-smoothing:antialiased; }
 h1, h2, h3 { letter-spacing:-.01em; }
+/* The hidden attribute must win over any display rule (conditional fields, steps, sections) */
+[hidden] { display:none !important; }
 h2 { margin:0; font-size:18px; }
 h3 { margin:0; font-size:15px; }
 
@@ -30,20 +32,20 @@ main { min-width:0; display:flex; flex-direction:column; padding:40px clamp(20px
 .brand-icon { flex:none; width:38px; height:38px; }
 .brand h1 { margin:0; font-size:16px; line-height:1.25; font-weight:700; }
 .brand p { margin:3px 0 0; font-size:13px; color:var(--side-muted); }
-.side-foot { margin-top:auto; padding-top:20px; border-top:1px solid rgba(255,255,255,.12); font-size:12.5px; line-height:1.5; color:var(--side-muted); }
+.side-foot { margin-top:auto; padding-top:20px; border-top:1px solid rgba(255,255,255,.12); font-size:13px; line-height:1.55; color:var(--side-muted); }
 .side-foot p { margin:0; }
 
 /* ---------- Vertical step navigation ---------- */
 .stepper { list-style:none; margin:34px 0 28px; padding:0; counter-reset:s; display:flex; flex-direction:column; gap:4px; }
 .stepper li { position:relative; display:flex; align-items:center; gap:14px; padding:6px 12px 6px 8px; border-radius:var(--radius-sm);
-  counter-increment:s; font-size:14px; font-weight:600; color:var(--side-muted); cursor:default; transition:background .15s, color .15s; }
+  counter-increment:s; font-size:15px; font-weight:600; color:var(--side-muted); cursor:default; transition:background .15s, color .15s; }
 .stepper li[hidden] { display:none; }
 .stepper li::before { content:counter(s); flex:none; display:grid; place-items:center; width:28px; height:28px; border-radius:50%;
   border:2px solid var(--side-line); font-size:12px; font-weight:700; color:var(--side-muted); transition:background .15s, border-color .15s; }
 /* connector line to the next step */
 .stepper li::after { content:""; position:absolute; left:21px; top:34px; height:14px; width:2px; background:var(--side-line); }
 .stepper li:last-child::after { display:none; }
-.stepper li.done { color:var(--side-ink); cursor:pointer; }
+.stepper li.done { color:#fff; cursor:pointer; }
 .stepper li.done:hover { background:rgba(255,255,255,.07); }
 .stepper li.done::before, .stepper li.finished::before { content:"✓"; background:#3f9d86; border-color:#3f9d86; color:#fff; }
 .stepper li.done::after { background:#3f9d86; }
@@ -68,7 +70,8 @@ button.link:hover { background:none; color:var(--ink); }
 
 /* ---------- Step card ---------- */
 .step { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:30px 34px 34px; box-shadow:var(--shadow); }
-.step h2 { font-size:25px; line-height:1.2; margin-bottom:6px; }
+.eyebrow { margin:0 0 6px; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+.step h2 { font-size:26px; line-height:1.2; margin-bottom:6px; }
 .step .intro { margin:0; color:var(--muted); }
 .step fieldset { border:0; border-top:1px solid var(--line); margin:22px 0 0; padding:24px 0 0; min-width:0; }
 .step .intro + fieldset { border-top:0; margin-top:14px; padding-top:12px; }
@@ -83,7 +86,6 @@ button.link:hover { background:none; color:var(--ink); }
 .pair { display:grid; grid-template-columns:repeat(auto-fill, minmax(230px, 1fr)); column-gap:22px; align-items:start; }
 .pair[data-count="2"], .pair[data-count="4"] { grid-template-columns:repeat(2, minmax(0, 1fr)); }   /* no orphan fields */
 .field { min-width:0; padding-bottom:18px; }
-.field[hidden] { display:none; }
 .field:not(.wide) { display:grid; grid-template-rows:subgrid; grid-row:span 3; }
 .field.wide { grid-column:1 / -1; }
 .field > label { display:block; align-self:end; margin-bottom:6px; font-size:13px; font-weight:600; }

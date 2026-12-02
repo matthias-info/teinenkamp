@@ -54,18 +54,28 @@ function tenantSections(unit) {
 const withoutChange = unit => v => !hasTenantChange(v, unit);
 
 export const STEPS = [
-  { title: "Wohnungen", intro: "Grunddaten der beiden Wohnungen und der Abrechnungszeitraum.",
+  { title: "Abrechnungszeitraum", intro: "Für welchen Zeitraum wird abgerechnet, und gab es in dieser Zeit einen Mieterwechsel?",
     sections: [
-      { legend: "Mieter im Abrechnungszeitraum", fields: [
-        { id: "changeMode", label: "Gab es im Abrechnungszeitraum einen Mieterwechsel (Ein- oder Auszug)?", fullLabel: "Mieterwechsel", isText: true, value: "none",
-          options: [["none", "Nein – beide Parteien waren den ganzen Abrechnungszeitraum da"], ["eg", "Ja, im EG"], ["og", "Ja, im OG"], ["both", "Ja, im EG und im OG"]],
-          help: "Abgerechnet wird trotzdem erst nach Ende des Abrechnungszeitraums – dann für jeden Mieter getrennt." },
-      ] },
-      { legend: "Abrechnungszeitraum", note: "Die Dauer wird für die CO₂-Stufe auf 12 Monate hochgerechnet. Beginn und Ende im Format TT.MM.JJJJ – bei einem Mieterwechsel erforderlich.", fields: [
+      { legend: "Zeitraum", note: "Die Dauer folgt aus Beginn und Ende und wird für die CO₂-Stufe auf 12 Monate hochgerechnet. Beginn und Ende im Format TT.MM.JJJJ – bei einem Mieterwechsel erforderlich.", fields: [
         { id: "period", label: "Bezeichnung", isText: true, example: "2026", help: "Ein Jahr (z. B. 2025) füllt Beginn und Ende automatisch aus; beides bleibt änderbar." },
         { id: "billingMonths", label: "Dauer", unit: "Monate", value: "12", required: true },
         { id: "periodFrom", label: "Beginn", fullLabel: "Beginn des Abrechnungszeitraums", isText: true, isDate: true, value: "[01.01.2026]" },
         { id: "periodTo", label: "Ende", fullLabel: "Ende des Abrechnungszeitraums", isText: true, isDate: true, value: "[31.12.2026]" },
+      ] },
+      { legend: "Mieterwechsel", fields: [
+        { id: "changeMode", label: "Gab es im Abrechnungszeitraum einen Mieterwechsel (Ein- oder Auszug)?", fullLabel: "Mieterwechsel", isText: true, value: "none",
+          options: [["none", "Nein – beide Parteien waren den ganzen Abrechnungszeitraum da"], ["eg", "Ja, im EG"], ["og", "Ja, im OG"], ["both", "Ja, im EG und im OG"]],
+          help: "Abgerechnet wird trotzdem erst nach Ende des Abrechnungszeitraums – dann für jeden Mieter getrennt." },
+      ] },
+    ] },
+  { title: "Wohnungen", intro: "Das Haus, die Mieter und die Wohnflächen der beiden Wohnungen.",
+    sections: [
+      { legend: "Gebäude", fields: [
+        { id: "propertyAddress", label: "Anschrift des Hauses", isText: true, value: "[Straße Nr., PLZ Ort]" },
+      ] },
+      { legend: "Mieter", note: "Bei einem Mieterwechsel werden die Namen im Schritt „Mieterwechsel“ erfasst.", fields: [
+        { id: "tenantEg", label: "Mieter EG", fullLabel: "Name Mieter EG", isText: true, value: "[Name Mieter EG]", show: withoutChange("eg") },
+        { id: "tenantOg", label: "Mieter OG", fullLabel: "Name Mieter OG", isText: true, value: "[Name Mieter OG]", show: withoutChange("og") },
       ] },
       { legend: "Wohnfläche", note: "Laut Mietvertrag. Bestimmt die Grundkosten (30 %).", fields: [
         { id: "areaEg", label: "EG", fullLabel: "Wohnfläche EG", unit: "m²", value: "78", required: true },
@@ -126,7 +136,7 @@ export const STEPS = [
   { title: "Mieterwechsel", when: v => v.changeMode !== "none",
     intro: "Bei einem Mieterwechsel wird jede Wohnung auf die Mieter aufgeteilt (§ 9b HeizkostenV): Verbrauchskosten nach der Zwischenablesung am Auszugstag, Grundkosten Heizung nach Gradtagszahlen, Grundkosten Warmwasser nach Tagen. Für den letzten Mieter ergibt sich der Verbrauch aus dem Jahresverbrauch abzüglich der Vormieter.",
     sections: [...tenantSections("eg"), ...tenantSections("og")] },
-  { title: "Abrechnung", intro: "Pflichtangaben für die Heizkostenabrechnung als PDF. Werte in [eckigen Klammern] sind Platzhalter: Sie erscheinen im PDF rot markiert, und das PDF trägt den Vermerk „Entwurf“, bis alles ausgefüllt ist.",
+  { title: "Vermieter & PDF", intro: "Pflichtangaben für die Heizkostenabrechnung als PDF. Werte in [eckigen Klammern] sind Platzhalter: Sie erscheinen im PDF rot markiert, und das PDF trägt den Vermerk „Entwurf“, bis alles ausgefüllt ist.",
     sections: [
       { legend: "Datum", fields: [
         { id: "billDate", label: "Datum der Abrechnung", isText: true, isDate: true, value: "[TT.MM.JJJJ]" },
@@ -136,11 +146,6 @@ export const STEPS = [
         { id: "landlordAddress", label: "Anschrift", fullLabel: "Anschrift Vermieter", isText: true, value: "[Straße Nr., PLZ Ort]" },
         { id: "landlordContact", label: "Telefon / E-Mail", fullLabel: "Kontakt Vermieter", isText: true, value: "[Telefon / E-Mail]" },
         { id: "landlordIban", label: "IBAN für Nachzahlungen", fullLabel: "IBAN", isText: true, value: "[IBAN]" },
-      ] },
-      { legend: "Gebäude und Mieter", fields: [
-        { id: "propertyAddress", label: "Anschrift des Hauses", isText: true, value: "[Straße Nr., PLZ Ort]" },
-        { id: "tenantEg", label: "Mieter EG", fullLabel: "Name Mieter EG", isText: true, value: "[Name Mieter EG]", show: withoutChange("eg") },
-        { id: "tenantOg", label: "Mieter OG", fullLabel: "Name Mieter OG", isText: true, value: "[Name Mieter OG]", show: withoutChange("og") },
       ] },
       { legend: "Weitere Angaben der Gasrechnung (§ 6a HeizkostenV)", note: "Leer gelassene Felder erscheinen im PDF als fehlende Angabe.", fields: [
         { id: "gasKwh", label: "Gasverbrauch", unit: "kWh", example: "9500" },
