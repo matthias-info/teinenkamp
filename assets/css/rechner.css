@@ -16,7 +16,7 @@
 * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
 /* App-like touch behaviour: no double-tap zoom or tap delay, no accidental text selection on controls */
-html, body, button, label, summary, .stepper li { touch-action:manipulation; }
+* { touch-action:manipulation; }
 button, summary, .stepper, .opt { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
 body { overscroll-behavior-x:none; }
 body { margin:0; font:15px/1.5 var(--font); color:var(--ink); background:var(--bg); }
