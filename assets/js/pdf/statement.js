@@ -180,9 +180,31 @@ function coverLetter(w, ctx) {
   if (!isEg) ogUtilitiesOverview(w, ctx);
 
   w.paragraph("Die Rechnungen und Ablesebelege können Sie nach vorheriger Terminabsprache einsehen. Einwendungen gegen diese Abrechnung teilen Sie bitte spätestens bis zum Ablauf des zwölften Monats nach Zugang mit (§ 556 Abs. 3 BGB).", { gap: 6 });
+  closingWithAttachments(w, ctx);
+}
+
+/**
+ * Closing and signature on the left, attachment note beside it (DIN 5008 allows the note
+ * next to the closing from 125 mm when space is short): "Anlagen", then one attachment per line.
+ */
+function closingWithAttachments(w, { landlord, isEg }) {
+  const { doc } = w;
+  const attachments = ["Kostenaufstellung und Verteilung", "CO2-Kostenaufteilung", "Verbrauchsinformationen",
+    ...(isEg ? [] : ["Wasser/Abwasser und Allgemeinstrom"])];
+  const lineHeight = 3.8, noteX = 125;
+  w.ensureSpace((attachments.length + 1) * lineHeight);
+
+  const top = w.y;
   w.paragraph("Mit freundlichen Grüßen", { gap: 9 });
-  w.y -= 2; w.text(ctx.landlord, L, 9, "normal", "left", GREY.black); w.y += 6;
-  w.paragraph(`Anlagen: Kostenaufstellung und Verteilung, CO2-Kostenaufteilung, Verbrauchsinformationen${isEg ? "" : ", Wasser/Abwasser und Allgemeinstrom"}`, { size: 7.5, color: GREY.muted });
+  w.y -= 2; w.text(landlord, L, 9, "normal", "left", GREY.black);
+  const signatureEnd = w.y + 6;
+
+  w.font(8.5, "bold", GREY.black);
+  doc.text("Anlagen", noteX, top);
+  w.font(8.5, "normal", GREY.text);
+  attachments.forEach((title, i) => doc.text(pdfText(title), noteX, top + lineHeight * (i + 1)));
+
+  w.y = Math.max(signatureEnd, top + lineHeight * attachments.length + 4);
 }
 
 /** OG only: water and common electricity are refunded to the EG, shown on page 1 as well. */
