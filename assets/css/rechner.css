@@ -11,11 +11,11 @@
   --shadow:0 1px 2px rgba(20,48,42,.06), 0 4px 14px rgba(20,48,42,.05);
   --focus:0 0 0 3px rgba(40,104,90,.22);
   --control-h:42px;
-  --font:system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font:Arial, "Helvetica Neue", Helvetica, sans-serif;   /* same family as the PDF statements */
 }
 * { box-sizing:border-box; }
-body { margin:0; font:15px/1.5 var(--font); color:var(--ink); background:var(--bg); -webkit-font-smoothing:antialiased; }
-h1, h2, h3 { letter-spacing:-.01em; }
+body { margin:0; font:15px/1.5 var(--font); color:var(--ink); background:var(--bg); }
+
 /* The hidden attribute must win over any display rule (conditional fields, steps, sections) */
 [hidden] { display:none !important; }
 h2 { margin:0; font-size:18px; }
@@ -50,6 +50,9 @@ main { min-width:0; display:flex; flex-direction:column; padding:40px clamp(20px
 .stepper li.done:hover { background:rgba(255,255,255,.07); }
 .stepper li.done::before, .stepper li.finished::before { content:"✓"; background:#3f9d86; border-color:#3f9d86; color:#fff; }
 .stepper li.done::after { background:#3f9d86; }
+.stepper li.reached { color:#fff; cursor:pointer; }
+.stepper li.reached:hover { background:rgba(255,255,255,.07); }
+.stepper li.reached::before { border-color:#fff; color:#fff; }
 .stepper li.current { background:rgba(255,255,255,.12); color:#fff; }
 .stepper li.current::before { background:#fff; border-color:#fff; color:var(--side); }
 .stepper li.finished { color:#fff; }
@@ -71,13 +74,13 @@ button.link:hover { background:none; color:var(--ink); }
 
 /* ---------- Step card ---------- */
 .step { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:30px 34px 34px; box-shadow:var(--shadow); }
-.eyebrow { margin:0 0 6px; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+.eyebrow { margin:0 0 4px; font-size:13px; color:var(--muted); }
 .step h2 { font-size:26px; line-height:1.2; margin-bottom:6px; }
 .step .intro { margin:0; color:var(--muted); }
 .step fieldset { border:0; border-top:1px solid var(--line); margin:22px 0 0; padding:24px 0 0; min-width:0; }
 .step .intro + fieldset { border-top:0; margin-top:14px; padding-top:12px; }
 /* The legend floats so it behaves like a heading instead of sitting on the fieldset border */
-.step legend { float:left; width:100%; padding:0; margin:0 0 16px; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+.step legend { float:left; width:100%; padding:0; margin:0 0 14px; font-size:17px; font-weight:700; color:var(--ink); }
 .step legend + * { clear:both; }
 .step fieldset > .note { margin:-4px 0 18px; color:var(--muted); font-size:13.5px; }
 
@@ -146,7 +149,7 @@ input.date { padding-right:46px; }
 .wizard-nav.is-result .spacer { display:none; }
 .wizard-nav.is-result .extra.pdfs { order:-1; flex-wrap:wrap; gap:10px; margin-bottom:10px; padding:20px 22px; background:var(--panel); border:1px solid var(--line);
   border-radius:var(--radius); box-shadow:var(--shadow); }
-.wizard-nav.is-result .extra.pdfs::before { content:"Heizkostenabrechnungen als PDF"; flex-basis:100%; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+.wizard-nav.is-result .extra.pdfs::before { content:"Heizkostenabrechnungen als PDF"; flex-basis:100%; font-size:17px; font-weight:700; color:var(--ink); }
 .wizard-nav .extra.pdfs:empty { display:none; }
 .wizard-nav .extra.pdfs button { background:var(--accent); border-color:var(--accent); color:#fff; }
 .wizard-nav .extra.pdfs button:hover { background:var(--accent-dark); border-color:var(--accent-dark); }
@@ -155,7 +158,7 @@ input.date { padding-right:46px; }
 
 /* ---------- Result page ---------- */
 #results h2 { font-size:25px; line-height:1.2; margin:0 0 6px; }
-#results h3 { margin:30px 0 12px; font-size:12px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:var(--accent); }
+#results h3 { margin:30px 0 12px; font-size:17px; font-weight:700; color:var(--ink); }
 .payments { list-style:none; margin:0; padding:0; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
 .payments li { display:flex; justify-content:space-between; align-items:center; gap:20px; padding:15px 20px; border-top:1px solid #e8ede9; }
 .payments li:first-child { border-top:0; }

@@ -17,6 +17,7 @@ import { renderResults } from "./results.js";
 import { clearValues, loadValues, saveValues } from "./storage.js";
 
 let step = 0;
+let furthest = 0;   // furthest step reached so far; the menu can jump to any step up to here
 
 // ---------- Errors ----------
 
@@ -81,7 +82,7 @@ function updateStepper(n, values) {
   $("inputs").hidden = n === RESULT_STEP;
   $("results").hidden = n !== RESULT_STEP;
   document.querySelectorAll("#stepper li").forEach((li, i) => {
-    li.className = i < n ? "done" : i === n ? (n === RESULT_STEP ? "finished" : "current") : "";
+    li.className = i < n ? "done" : i === n ? (n === RESULT_STEP ? "finished" : "current") : i <= furthest ? "reached" : "";
     if (i === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
   });
 }
@@ -127,6 +128,7 @@ function resetAll() {
   ALL_FIELDS.forEach(field => { $(field.id).value = field.value ?? ""; });
   TEXT_IDS.forEach(markPlaceholder);
   syncRadios();
+  furthest = 0;
   go(0);
 }
 
@@ -145,6 +147,7 @@ export function go(n) {
     }
     renderResults(computeBuilding(readValues()));
   }
+  furthest = Math.max(furthest, n);
   renderNav(n, values);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -183,9 +186,17 @@ function focusField(id) {
 // ---------- Start ----------
 
 export function initWizard() {
+  // Menu: back to any earlier step, or forward to any step reached before (only if the steps in between are valid).
   document.querySelectorAll("#stepper li").forEach(li => li.addEventListener("click", () => {
-    const i = +li.dataset.i;
-    if (i < step && isStepActive(i, readValues())) go(i);
+    const target = +li.dataset.i;
+    if (target === step || target > furthest || !isStepActive(target, readValues())) return;
+    if (target < step) { go(target); return; }
+    for (let i = step; i < target; i++) {
+      const errors = stepErrors(i);
+      if (errors.length) { go(i); showStepErrors(i, errors); return; }
+    }
+    saveValues({ silent: true });
+    go(target);
   }));
 
   // The year in "Bezeichnung" pre-fills the period dates, and the dates set the duration
