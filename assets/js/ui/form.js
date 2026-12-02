@@ -11,18 +11,30 @@ const radioFieldHtml = f => `
       <div class="field wide" data-field="${f.id}">
         <span class="field-label">${f.label}</span>
         <div class="options" role="radiogroup">${f.options.map(([value, text]) => `
-          <label class="opt"><input type="radio" name="${f.id}-opt" value="${value}"> ${text}</label>`).join("")}
+          <label class="opt"><input type="radio" name="${f.id}-opt" value="${value}"><span>${text}</span></label>`).join("")}
         </div>
         <input type="hidden" id="${f.id}" value="${f.value ?? ""}">
         ${f.help ? `<div class="help">${f.help}</div>` : ""}
       </div>`;
 
+const CALENDAR_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V2Zm12 8H5v9h14v-9ZM5 8h14V6H5v2Zm2 4h3v3H7v-3Z"/></svg>';
+
+/** Calendar button plus an invisible native date input that provides the browser's date picker. */
+const datePickerHtml = f => `
+          <button type="button" class="date-btn" data-date-for="${f.id}" aria-label="Kalender öffnen: ${f.fullLabel ?? f.label}">${CALENDAR_ICON}</button>
+          <input type="date" class="date-native" id="${f.id}-picker" tabindex="-1" aria-hidden="true">`;
+
+const inputAttributes = f => {
+  if (f.isDate) return 'class="plain date" inputmode="numeric"';
+  return f.isText ? 'class="plain"' : 'inputmode="decimal"';
+};
+
 const inputFieldHtml = f => `
       <div class="field" data-field="${f.id}">
         <label for="${f.id}">${f.label}</label>
         <div class="input-wrap">
-          <input id="${f.id}" ${f.isText ? 'class="plain"' : 'inputmode="decimal"'} value="${f.value ?? ""}" placeholder="${f.example ? "z. B. " + f.example : ""}" autocomplete="off">
-          ${f.unit ? `<span class="unit">${f.unit}</span>` : ""}
+          <input id="${f.id}" ${inputAttributes(f)} value="${f.value ?? ""}" placeholder="${f.example ? "z. B. " + f.example : f.isDate ? "TT.MM.JJJJ" : ""}" autocomplete="off" enterkeyhint="next">
+          ${f.unit ? `<span class="unit">${f.unit}</span>` : ""}${f.isDate ? datePickerHtml(f) : ""}
         </div>
         ${f.help ? `<div class="help">${f.help}</div>` : ""}
       </div>`;

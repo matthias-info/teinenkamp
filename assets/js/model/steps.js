@@ -5,6 +5,7 @@
 //   label      short label next to the input; fullLabel is used in error messages
 //   unit       unit shown inside the input; example is shown as placeholder ("z. B. …")
 //   value      default value; isText keeps the raw string instead of parsing a number
+//   isDate     text field holding "DD.MM.YYYY", gets a calendar button and lenient input
 //   required   must not be empty while visible
 //   options    renders radio buttons that write into a hidden input
 //   show(v)    visibility predicate (sections and steps have show / when as well)
@@ -37,7 +38,7 @@ function tenantSections(unit) {
       infoId: id("Info"),
       fields: [
         { id: id("Name"), label: "Name", fullLabel: `${who}: Name`, isText: true, required: true, show: isPresent },
-        { id: id("Out"), label: "Auszug am", fullLabel: `${who}: Auszugsdatum`, isText: true, example: "30.06.2026", required: true, show: movesOut,
+        { id: id("Out"), label: "Auszug am", fullLabel: `${who}: Auszugsdatum`, isText: true, isDate: true, example: "30.06.2026", required: true, show: movesOut,
           help: "Letzter Tag der Mietzeit (TT.MM.JJJJ). Der nächste Mieter zieht am Folgetag ein." },
         { id: id("Heat"), label: "Wärme Heizung bis Auszug", fullLabel: `${who}: Wärme Heizung`, unit: "kWh", example: "3100", required: true, show: movesOut,
           help: i === 1 ? "Zwischenablesung: Verbrauch vom Beginn des Zeitraums bis zum Auszug." : "Zwischenablesung: Verbrauch vom Einzug bis zum Auszug." },
@@ -63,8 +64,8 @@ export const STEPS = [
       { legend: "Abrechnungszeitraum", note: "Die Dauer wird für die CO₂-Stufe auf 12 Monate hochgerechnet. Beginn und Ende im Format TT.MM.JJJJ – bei einem Mieterwechsel erforderlich.", fields: [
         { id: "period", label: "Bezeichnung", isText: true, example: "2026", help: "Ein Jahr (z. B. 2025) füllt Beginn und Ende automatisch aus; beides bleibt änderbar." },
         { id: "billingMonths", label: "Dauer", unit: "Monate", value: "12", required: true },
-        { id: "periodFrom", label: "Beginn", fullLabel: "Beginn des Abrechnungszeitraums", isText: true, value: "[01.01.2026]" },
-        { id: "periodTo", label: "Ende", fullLabel: "Ende des Abrechnungszeitraums", isText: true, value: "[31.12.2026]" },
+        { id: "periodFrom", label: "Beginn", fullLabel: "Beginn des Abrechnungszeitraums", isText: true, isDate: true, value: "[01.01.2026]" },
+        { id: "periodTo", label: "Ende", fullLabel: "Ende des Abrechnungszeitraums", isText: true, isDate: true, value: "[31.12.2026]" },
       ] },
       { legend: "Wohnfläche", note: "Laut Mietvertrag. Bestimmt die Grundkosten (30 %).", fields: [
         { id: "areaEg", label: "EG", fullLabel: "Wohnfläche EG", unit: "m²", value: "78", required: true },
@@ -128,7 +129,7 @@ export const STEPS = [
   { title: "Abrechnung", intro: "Pflichtangaben für die Heizkostenabrechnung als PDF. Werte in [eckigen Klammern] sind Platzhalter: Sie erscheinen im PDF rot markiert, und das PDF trägt den Vermerk „Entwurf“, bis alles ausgefüllt ist.",
     sections: [
       { legend: "Datum", fields: [
-        { id: "billDate", label: "Datum der Abrechnung", isText: true, value: "[TT.MM.JJJJ]" },
+        { id: "billDate", label: "Datum der Abrechnung", isText: true, isDate: true, value: "[TT.MM.JJJJ]" },
       ] },
       { legend: "Vermieter", fields: [
         { id: "landlordName", label: "Name", fullLabel: "Name Vermieter", isText: true, value: "[Name Vermieter]" },
@@ -160,6 +161,7 @@ STEPS.forEach(step => { step.fields = step.sections.flatMap(section => section.f
 export const ALL_FIELDS = STEPS.flatMap(step => step.fields);
 export const INPUT_IDS = ALL_FIELDS.map(field => field.id);
 export const TEXT_IDS = new Set(ALL_FIELDS.filter(field => field.isText).map(field => field.id));
+export const DATE_IDS = ALL_FIELDS.filter(field => field.isDate).map(field => field.id);
 export const LABELS = Object.fromEntries(ALL_FIELDS.map(field => [field.id, field.fullLabel ?? field.label]));
 /** Index of the result "step" that follows the last input step. */
 export const RESULT_STEP = STEPS.length;

@@ -41,6 +41,13 @@ input.ph { border-color:var(--warn-line); background:var(--warn-bg); color:var(-
 input.invalid { border-color:var(--pay); background:var(--pay-bg); }
 .unit { position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--muted); font-size:12px; pointer-events:none; }
 
+/* Date fields: calendar button on the right, native picker invisible underneath */
+input.date { padding-right:44px; }
+.date-btn { position:absolute; right:4px; top:50%; transform:translateY(-50%); display:flex; align-items:center; justify-content:center;
+  width:34px; height:30px; padding:0; border:0; border-radius:3px; background:none; color:var(--accent-dark); }
+.date-btn:hover, .date-btn:focus-visible { background:var(--accent-soft); }
+.date-native { position:absolute; right:0; bottom:0; width:34px; height:1px; padding:0; border:0; opacity:0; pointer-events:none; }
+
 /* Result page */
 #results h2 { font-size:20px; margin:4px 0 14px; }
 #results h3 { margin:20px 0 8px; font-size:15px; }
@@ -104,12 +111,19 @@ tr.sep td { background:#f7f9f7; font-weight:700; font-size:13px; color:var(--mut
 .field .help { margin-top:3px; color:var(--muted); font-size:12px; }
 .field.wide { grid-column:1 / -1; }
 .field-label { display:block; font-size:13px; font-weight:600; margin-bottom:4px; }
-.options { display:flex; flex-direction:column; gap:2px; }
-.opt { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:400; padding:4px 0; cursor:pointer; }
-.opt input { width:auto; margin:0; padding:0; accent-color:var(--accent); }
+.options { display:flex; flex-direction:column; gap:6px; max-width:560px; }
+/* Radio options as clickable cards; ".field .opt" outranks the generic ".field label" rule */
+.field .opt { display:flex; align-items:center; gap:10px; margin:0; padding:9px 12px; font-size:14px; font-weight:400;
+  border:1px solid var(--line); border-radius:var(--radius); background:#fff; cursor:pointer; transition:border-color .15s, background .15s; }
+.field .opt:hover { border-color:#aebbb3; background:#fafcfa; }
+.field .opt:has(input:checked) { border-color:var(--accent); background:var(--accent-soft); font-weight:600; }
+.field .opt:has(input:focus-visible) { outline:3px solid rgba(40,104,90,.2); }
+.opt input { width:18px; height:18px; flex:none; margin:0; padding:0; accent-color:var(--accent); }
 .tenant-info { margin:10px 0 0 !important; padding:8px 10px; background:var(--accent-soft); border-radius:var(--radius); color:var(--ink) !important; }
 .tenant-info:empty { display:none; }
 .errors { margin-top:14px; padding:10px 14px; background:var(--pay-bg); border:1px solid #d6aaa8; color:var(--pay); border-radius:var(--radius); font-size:14px; }
+.errors .err-link { color:inherit; text-decoration:underline; text-decoration-color:rgba(158,47,47,.35); text-underline-offset:2px; }
+.errors .err-link:hover { text-decoration-color:currentColor; }
 
 /* Wizard navigation */
 .wizard-nav { display:flex; gap:10px; margin:16px 0; align-items:center; flex-wrap:wrap; }
@@ -126,6 +140,7 @@ button.link:hover { background:none; color:var(--ink); }
   .stepper li { font-size:0; }
   .stepper li::before { font-size:12px; }
   main { width:calc(100% - 16px); }
+  input { font-size:16px; }   /* iOS zooms into inputs below 16 px */
 }
 @media print {
   .stepper, .wizard-nav, #inputs, .step { display:none !important; }

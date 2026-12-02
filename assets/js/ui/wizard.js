@@ -2,12 +2,14 @@
 
 import { formatDate } from "../lib/dates.js";
 import { escapeHtml } from "../lib/format.js";
+import { parseNumberInput } from "../lib/numbers.js";
 import { computeBuilding } from "../model/building.js";
 import { ALL_FIELDS, INPUT_IDS, LABELS, RESULT_STEP, STEPS, TEXT_IDS, isFieldShown, isStepActive } from "../model/steps.js";
 import { tenanciesOf } from "../model/tenancy.js";
 import { UNITS } from "../model/units.js";
 import { validate } from "../model/validate.js";
 import { exportPdf } from "../pdf/export.js";
+import { initDateInputs, monthsBetween } from "./date-input.js";
 import { $, readValues } from "./dom.js";
 import { EURO_IDS, applyVisibility, derivePeriodDates, formatEuroInput, markPlaceholder, syncRadios } from "./form.js";
 import { renderPowerCheck } from "./power-check.js";
@@ -36,7 +38,8 @@ function showStepErrors(index, errors, { focus = true } = {}) {
   errors.forEach(([id]) => $(id).classList.add("invalid"));
   const box = $("err" + index);
   box.hidden = !errors.length;
-  box.innerHTML = errors.map(([, message]) => `• ${escapeHtml(message)}`).join("<br>");
+  // Each message links to its field (see the click handler in initWizard).
+  box.innerHTML = errors.map(([id, message]) => `• <a href="#${id}" class="err-link" data-focus="${id}">${escapeHtml(message)}</a>`).join("<br>");
   if (focus && errors.length) $(errors[0][0]).focus();
 }
 
@@ -150,6 +153,29 @@ export function next() {
   go(nextActiveStep(step, 1));
 }
 
+// ---------- Convenience ----------
+
+/** The billing months follow the period dates, so the duration never contradicts them. */
+function syncBillingMonths() {
+  const months = monthsBetween($("periodFrom").value, $("periodTo").value);
+  if (months && parseNumberInput($("billingMonths").value) !== months) $("billingMonths").value = String(months);
+}
+
+/** Inputs are saved shortly after typing stops (in addition to "Weiter" and "Werte speichern"). */
+let autosaveTimer;
+function autosave() {
+  clearTimeout(autosaveTimer);
+  autosaveTimer = setTimeout(() => saveValues({ silent: true }), 400);
+}
+
+/** Clicking an error message focuses its field (radio groups: the first option). */
+function focusField(id) {
+  const input = $(id);
+  const target = input.type === "hidden" ? document.querySelector(`input[name="${id}-opt"]`) : input;
+  target?.scrollIntoView({ block: "center", behavior: "smooth" });
+  target?.focus({ preventScroll: true });
+}
+
 // ---------- Start ----------
 
 export function initWizard() {
@@ -158,13 +184,23 @@ export function initWizard() {
     if (i < step && isStepActive(i, readValues())) go(i);
   }));
 
-  // The year in "Bezeichnung" pre-fills the period dates (before the generic re-validation below).
+  // The year in "Bezeichnung" pre-fills the period dates, and the dates set the duration
+  // (registered before the generic handlers below, so re-validation sees the new values).
   $("period").addEventListener("input", () => {
     if (derivePeriodDates()) ["periodFrom", "periodTo"].forEach(markPlaceholder);
+    syncBillingMonths();
+  });
+  ["periodFrom", "periodTo"].forEach(id => $(id).addEventListener("input", syncBillingMonths));
+  initDateInputs();
+  document.addEventListener("click", event => {
+    const link = event.target.closest("[data-focus]");
+    if (!link) return;
+    event.preventDefault();
+    focusField(link.dataset.focus);
   });
   for (const id of INPUT_IDS) {
     $(id).addEventListener("keydown", event => { if (event.key === "Enter" && step < RESULT_STEP) next(); });
-    $(id).addEventListener("input", () => { markPlaceholder(id); applyVisibility(); revalidateLive(); });
+    $(id).addEventListener("input", () => { markPlaceholder(id); applyVisibility(); revalidateLive(); autosave(); });
   }
   // Radio buttons write into their hidden input and trigger the same input handling.
   ALL_FIELDS.filter(field => field.options).forEach(field => {
@@ -180,6 +216,7 @@ export function initWizard() {
 
   loadValues();
   derivePeriodDates();
+  syncBillingMonths();
   EURO_IDS.forEach(formatEuroInput);
   TEXT_IDS.forEach(markPlaceholder);
   syncRadios();

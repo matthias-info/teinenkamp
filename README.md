@@ -23,6 +23,7 @@ assets/
       tenancy.js             Mieterwechsel: Mietzeiten, Gradtagszahlen, Anteile je Mieter
       validate.js            Plausibilitätsprüfung
     ui/
+      date-input.js          Datumsfelder: Kalender-Button, Schnelleingabe
       dom.js                 Formular auslesen, Statusmeldung
       form.js                Formular erzeugen, Felder ein-/ausblenden
       power-check.js         Prüfung Heizungsstrom
