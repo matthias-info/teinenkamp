@@ -12,16 +12,28 @@ assets/
   css/rechner.css            Gestaltung
   js/
     main.js                  Einstieg
-    lib/format.js            Zahlen, Datum, Rundung, Aufteilen von Beträgen
-    model/fields.js          Eingabefelder und Wizard-Schritte
-    model/calc.js            Aufteilung des Gebäudes (30/70, CO2KostAufG, Wasser, Strom)
-    model/tenants.js         Mieterwechsel: Zeiträume, Gradtagszahlen, Anteile je Mieter
-    model/validate.js        Plausibilitätsprüfung
-    ui/dom.js                Werte aus dem Formular lesen, Statusmeldung
-    ui/form.js               Formular erzeugen, Felder ein-/ausblenden
-    ui/results.js            Ergebnisseite
-    ui/wizard.js             Schritte, Fehleranzeige, Speichern, Ereignisse
-    pdf/abrechnung.js        PDF-Abrechnung (jsPDF 4.2.1 + jspdf-autotable 5.0.9, lädt bei Bedarf von jsDelivr)
+    lib/
+      dates.js               Datum: parsen, formatieren, Tage zählen
+      numbers.js             Anteile, Rundung auf Cent, Beträge aufteilen, Zahleneingaben
+      format.js              Anzeigeformate (€, %, Zahlen), HTML-Escaping, Platzhalter
+    model/                   reine Logik ohne DOM
+      units.js               EG/OG, Feldnamen je Wohnung und Mieter, Mieterwechsel ja/nein
+      steps.js               Wizard-Schritte, Abschnitte und Felder
+      building.js            Aufteilung des Gebäudes (30/70, CO2KostAufG, Wasser, Strom)
+      tenancy.js             Mieterwechsel: Mietzeiten, Gradtagszahlen, Anteile je Mieter
+      validate.js            Plausibilitätsprüfung
+    ui/
+      dom.js                 Formular auslesen, Statusmeldung
+      form.js                Formular erzeugen, Felder ein-/ausblenden
+      power-check.js         Prüfung Heizungsstrom
+      results.js             Ergebnisseite
+      storage.js             Speichern im Browser
+      wizard.js              Schritte, Fehleranzeige, Ereignisse
+    pdf/
+      loader.js              lädt jsPDF 4.2.1 + jspdf-autotable 5.0.9 bei Bedarf
+      writer.js              Layout-Bausteine (Abschnittsbalken, Tabellen, Platzhalter)
+      statement.js           Inhalt der Heizkostenabrechnung
+      export.js              PDF erzeugen und herunterladen
 ```
 
 Die JavaScript-Dateien sind ES-Module. Sie laufen nur über einen Webserver (GitHub Pages oder lokal z. B. `python3 -m http.server`), nicht per Doppelklick als `file://`.

@@ -1,64 +1,76 @@
-// Wizard: Schritte, Fehleranzeige, Speichern, Ereignisse
-import { esc, fmtDate } from "../lib/format.js";
-import { compute } from "../model/calc.js";
-import { tenantSegments } from "../model/tenants.js";
-import { validate } from "../model/validate.js";
-import { RESULT_STEP, allFields, groups, inputIds, isActive, isShown, labelOf, textIds } from "../model/fields.js";
-import { exportPdf } from "../pdf/abrechnung.js";
-import { $, collect, say } from "./dom.js";
-import { applyVisibility, euroIds, formatEuro, markPlaceholder, renderPowerCheck, syncRadios } from "./form.js";
-import { render } from "./results.js";
+// Step-by-step wizard: navigation, error display, result step and event wiring.
 
-export const storageKey = "eg-og-heizkosten-rechner-v1";
+import { formatDate } from "../lib/dates.js";
+import { escapeHtml } from "../lib/format.js";
+import { computeBuilding } from "../model/building.js";
+import { ALL_FIELDS, INPUT_IDS, LABELS, RESULT_STEP, STEPS, TEXT_IDS, isFieldShown, isStepActive } from "../model/steps.js";
+import { tenanciesOf } from "../model/tenancy.js";
+import { UNITS } from "../model/units.js";
+import { validate } from "../model/validate.js";
+import { exportPdf } from "../pdf/export.js";
+import { $, readValues } from "./dom.js";
+import { EURO_IDS, applyVisibility, formatEuroInput, markPlaceholder, syncRadios } from "./form.js";
+import { renderPowerCheck } from "./power-check.js";
+import { renderResults } from "./results.js";
+import { clearValues, loadValues, saveValues } from "./storage.js";
+
 let step = 0;
 
-export function stepErrors(i) {
-  const g = groups[i], v = collect();
-  const ids = g.fields.map(f => f.id);
-  const errs = [];
-  if (!isActive(i, v)) return [];
-  g.fields.forEach(f => {
-    if (f.req && isShown(f.id, v) && $(f.id).value.trim() === "") errs.push([f.id, `${labelOf[f.id]}: bitte einen Wert eintragen.`]);
-  });
-  if (!errs.length) errs.push(...validate(v).filter(([id]) => ids.includes(id)));
-  return errs;
+// ---------- Errors ----------
+
+/** Errors of one step: first empty required fields, then the plausibility checks for its fields. */
+export function stepErrors(index) {
+  const values = readValues();
+  if (!isStepActive(index, values)) return [];
+  const fields = STEPS[index].fields;
+  const errors = fields
+    .filter(f => f.required && isFieldShown(f.id, values) && $(f.id).value.trim() === "")
+    .map(f => [f.id, `${LABELS[f.id]}: bitte einen Wert eintragen.`]);
+  if (errors.length) return errors;
+  const ids = fields.map(f => f.id);
+  return validate(values).filter(([id]) => ids.includes(id));
 }
 
-export function showStepErrors(i, errs, focus = true) {
-  document.querySelectorAll("input.invalid").forEach(x => x.classList.remove("invalid"));
-  const box = $("err" + i);
-  errs.forEach(([id]) => $(id).classList.add("invalid"));
-  box.hidden = !errs.length;
-  box.innerHTML = errs.map(([, m]) => `• ${esc(m)}`).join("<br>");
-  if (focus && errs.length) $(errs[0][0]).focus();
+function showStepErrors(index, errors, { focus = true } = {}) {
+  document.querySelectorAll("input.invalid").forEach(input => input.classList.remove("invalid"));
+  errors.forEach(([id]) => $(id).classList.add("invalid"));
+  const box = $("err" + index);
+  box.hidden = !errors.length;
+  box.innerHTML = errors.map(([, message]) => `• ${escapeHtml(message)}`).join("<br>");
+  if (focus && errors.length) $(errors[0][0]).focus();
 }
 
-// Sobald Fehler angezeigt werden, bei jeder Eingabe neu prüfen:
-// korrigierte Felder verlieren sofort Markierung und Stichpunkt (ohne Fokus zu verschieben).
-export function revalidateLive() {
+/**
+ * Once errors are shown, every input re-checks the step: corrected fields lose their
+ * highlight and bullet immediately, without moving the focus.
+ */
+function revalidateLive() {
   if (step >= RESULT_STEP) return;
   const box = $("err" + step);
   if (box.hidden && !document.querySelector(`#step${step} input.invalid`)) return;
-  showStepErrors(step, stepErrors(step), false);
+  showStepErrors(step, stepErrors(step), { focus: false });
 }
 
-
-export function firstBadStep() {
-  for (let i = 0; i < groups.length; i++) if (stepErrors(i).length) return i;
+function firstStepWithErrors() {
+  for (let i = 0; i < STEPS.length; i++) if (stepErrors(i).length) return i;
   return -1;
 }
 
-// nächster / vorheriger aktiver Schritt (der Schritt „Mieterwechsel“ entfällt ohne Wechsel)
-export const nextActive = (n, dir) => { let i = n + dir; const v = collect(); while (i > 0 && i < RESULT_STEP && !isActive(i, v)) i += dir; return Math.max(0, i); };
+// ---------- Navigation ----------
 
-export function go(n) {
-  step = n;
-  applyVisibility();
-  const v = collect();
-  let no = 0;
-  groups.forEach((_, i) => {
+/** Next / previous active step in direction `dir` (the tenant-change step is skipped when unused). */
+export function nextActiveStep(from, dir) {
+  const values = readValues();
+  let i = from + dir;
+  while (i > 0 && i < RESULT_STEP && !isStepActive(i, values)) i += dir;
+  return Math.max(0, i);
+}
+
+function updateStepper(n, values) {
+  let number = 0;
+  STEPS.forEach((_, i) => {
     $("step" + i).hidden = i !== n;
-    if (isActive(i, v)) $("step" + i).querySelector(".step-no").textContent = ++no;
+    if (isStepActive(i, values)) $("step" + i).querySelector(".step-no").textContent = ++number;
   });
   $("inputs").hidden = n === RESULT_STEP;
   $("results").hidden = n !== RESULT_STEP;
@@ -66,86 +78,105 @@ export function go(n) {
     li.className = i < n ? "done" : i === n ? (n === RESULT_STEP ? "finished" : "current") : "";
     if (i === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
   });
-  if (n === RESULT_STEP) {
-    const bad = firstBadStep();
-    if (bad >= 0) { go(bad); showStepErrors(bad, stepErrors(bad)); return; }
-    render(compute(collect()));
-  }
-  const segsAll = n === RESULT_STEP ? [...tenantSegments(v, "eg"), ...tenantSegments(v, "og")] : [];
-  const pdfButtons = segsAll.map(sg => {
-    const U = sg.u.toUpperCase();
-    const who = sg.n > 1 ? ` – ${esc(sg.name)} (${fmtDate(sg.from)} – ${fmtDate(sg.to)})` : "";
-    return `<button data-pdf="${sg.u}:${sg.i}">PDF-Abrechnung ${U}${who}</button>`;
+}
+
+/** One PDF button per tenancy (EG and OG, or every tenant after a change). */
+function pdfButtonsHtml(values) {
+  return [...tenanciesOf(values, "eg"), ...tenanciesOf(values, "og")].map(t => {
+    const who = t.count > 1 ? ` – ${escapeHtml(t.name)} (${formatDate(t.from)} – ${formatDate(t.to)})` : "";
+    return `<button data-pdf="${t.unit}:${t.index}">PDF-Abrechnung ${UNITS[t.unit].label}${who}</button>`;
   }).join("");
-  const last = n === RESULT_STEP;
+}
+
+function renderNav(n, values) {
+  const isResult = n === RESULT_STEP;
+  const resultButtons = `<button id="print">Drucken</button><button class="primary" id="save">Werte speichern</button>`
+    + `<div class="extra pdfs">${isResult ? pdfButtonsHtml(values) : ""}</div>`
+    + `<div class="extra"><button class="link" id="reset">Neu beginnen</button><button class="link" id="clear">Gespeicherte Werte löschen</button></div>`;
+  const nextButton = `<button class="primary" id="next">${nextActiveStep(n, 1) >= RESULT_STEP ? "Ergebnis berechnen" : "Weiter →"}</button>`;
+
   $("nav").innerHTML = `
     ${n > 0 ? '<button id="back">← Zurück</button>' : ""}
     <span class="spacer"></span>
-    ${last ? `<button id="print">Drucken</button><button class="primary" id="save">Werte speichern</button><div class="extra pdfs">${pdfButtons}</div><div class="extra"><button class="link" id="reset">Neu beginnen</button><button class="link" id="clear">Gespeicherte Werte löschen</button></div>`
-           : `<button class="primary" id="next">${nextActive(n, 1) >= RESULT_STEP ? "Ergebnis berechnen" : "Weiter →"}</button>`}`;
-  if ($("back")) $("back").onclick = () => go(nextActive(n, -1));
-  document.querySelectorAll("#nav [data-pdf]").forEach(b => b.onclick = () => {
-    const [u, i] = b.dataset.pdf.split(":");
-    exportPdf(u, +i);
+    ${isResult ? resultButtons : nextButton}`;
+
+  const on = (id, handler) => { if ($(id)) $(id).onclick = handler; };
+  on("back", () => go(nextActiveStep(n, -1)));
+  document.querySelectorAll("#nav [data-pdf]").forEach(button => {
+    button.onclick = () => {
+      const [unit, index] = button.dataset.pdf.split(":");
+      exportPdf(unit, +index);
+    };
   });
-  if ($("next")) $("next").onclick = next;
-  if ($("save")) $("save").onclick = saveValues;
-  if ($("print")) $("print").onclick = () => window.print();
-  if ($("clear")) $("clear").onclick = () => { localStorage.removeItem(storageKey); say("Gespeicherte Werte gelöscht."); };
-  if ($("reset")) $("reset").onclick = () => {
-    if (!confirm("Alle Eingaben zurücksetzen und neu beginnen?")) return;
-    allFields.forEach(f => $(f.id).value = f.value ?? "");
-    textIds.forEach(markPlaceholder);
-    syncRadios();
-    go(0);
-  };
-  window.scrollTo({ top:0, behavior:"smooth" });
+  on("next", next);
+  on("save", () => saveValues());
+  on("print", () => window.print());
+  on("clear", clearValues);
+  on("reset", resetAll);
+}
+
+function resetAll() {
+  if (!confirm("Alle Eingaben zurücksetzen und neu beginnen?")) return;
+  ALL_FIELDS.forEach(field => { $(field.id).value = field.value ?? ""; });
+  TEXT_IDS.forEach(markPlaceholder);
+  syncRadios();
+  go(0);
+}
+
+/** Shows step n. The result step first checks all steps and jumps to the first one with errors. */
+export function go(n) {
+  step = n;
+  applyVisibility();
+  const values = readValues();
+  updateStepper(n, values);
+  if (n === RESULT_STEP) {
+    const bad = firstStepWithErrors();
+    if (bad >= 0) {
+      go(bad);
+      showStepErrors(bad, stepErrors(bad));
+      return;
+    }
+    renderResults(computeBuilding(readValues()));
+  }
+  renderNav(n, values);
+  window.scrollTo({ top: 0, behavior: "smooth" });
 }
 
 export function next() {
-  const errs = stepErrors(step);
-  showStepErrors(step, errs);
-  if (errs.length) return;
-  saveValues(true);
-  go(nextActive(step, 1));
+  const errors = stepErrors(step);
+  showStepErrors(step, errors);
+  if (errors.length) return;
+  saveValues({ silent: true });
+  go(nextActiveStep(step, 1));
 }
 
-export function saveValues(silent) {
-  localStorage.setItem(storageKey, JSON.stringify(Object.fromEntries(inputIds.map(id => [id, $(id).value]))));
-  if (silent !== true) say("Lokal im Browser gespeichert.");
-}
-export function loadValues() {
-  const saved = localStorage.getItem(storageKey);
-  if (!saved) return;
-  try {
-    const d = JSON.parse(saved);
-    inputIds.forEach(id => { if (id in d) $(id).value = d[id]; });
-    say("Gespeicherte Werte geladen.");
-  } catch { localStorage.removeItem(storageKey); }
-}
+// ---------- Start ----------
 
-export function init() {
+export function initWizard() {
   document.querySelectorAll("#stepper li").forEach(li => li.addEventListener("click", () => {
     const i = +li.dataset.i;
-    if (i < step && isActive(i, collect())) go(i);
+    if (i < step && isStepActive(i, readValues())) go(i);
   }));
-  inputIds.forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter" && step < RESULT_STEP) next(); }));
-  inputIds.forEach(id => $(id).addEventListener("input", () => { markPlaceholder(id); applyVisibility(); revalidateLive(); }));
-  // Radio-Buttons schreiben in das versteckte Feld
-  allFields.filter(f => f.options).forEach(f => {
-    document.querySelectorAll(`input[name="${f.id}-opt"]`).forEach(rb => rb.addEventListener("change", () => {
-      $(f.id).value = rb.value;
-      $(f.id).dispatchEvent(new Event("input"));
+
+  for (const id of INPUT_IDS) {
+    $(id).addEventListener("keydown", event => { if (event.key === "Enter" && step < RESULT_STEP) next(); });
+    $(id).addEventListener("input", () => { markPlaceholder(id); applyVisibility(); revalidateLive(); });
+  }
+  // Radio buttons write into their hidden input and trigger the same input handling.
+  ALL_FIELDS.filter(field => field.options).forEach(field => {
+    document.querySelectorAll(`input[name="${field.id}-opt"]`).forEach(radio => radio.addEventListener("change", () => {
+      $(field.id).value = radio.value;
+      $(field.id).dispatchEvent(new Event("input"));
     }));
   });
-  // "change" feuert auch nach formatEuro – dann ebenfalls neu prüfen
-  inputIds.forEach(id => $(id).addEventListener("change", revalidateLive));
+  // "change" also fires after formatEuroInput, so re-check there as well.
+  INPUT_IDS.forEach(id => $(id).addEventListener("change", revalidateLive));
   ["electricityTotal", "heatingElectricity", "lightShare"].forEach(id => $(id).addEventListener("input", renderPowerCheck));
-  euroIds.forEach(id => $(id).addEventListener("change", () => formatEuro(id)));
+  EURO_IDS.forEach(id => $(id).addEventListener("change", () => formatEuroInput(id)));
 
   loadValues();
-  euroIds.forEach(formatEuro);
-  textIds.forEach(markPlaceholder);
+  EURO_IDS.forEach(formatEuroInput);
+  TEXT_IDS.forEach(markPlaceholder);
   syncRadios();
   renderPowerCheck();
   go(0);

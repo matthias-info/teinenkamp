@@ -1,6 +1,6 @@
-// Einstieg: Formular aufbauen, gespeicherte Werte laden, Wizard starten
+// Entry point: build the form, restore saved values and start the wizard.
 import { renderForm } from "./ui/form.js";
-import { init } from "./ui/wizard.js";
+import { initWizard } from "./ui/wizard.js";
 
 renderForm();
-init();
+initWizard();

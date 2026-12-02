@@ -1,3 +1,5 @@
+/* Heating and utility cost calculator EG/OG */
+
 :root {
   --bg:#f3f5f2; --panel:#fff; --ink:#1f2a27; --muted:#5c6862; --line:#d3dbd5;
   --accent:#28685a; --accent-dark:#1f5147; --accent-soft:#e3efe8;
@@ -13,30 +15,23 @@ h2 { margin:0; font-size:18px; }
 h3 { margin:0; font-size:15px; }
 .lede { color:var(--muted); max-width:860px; }
 
-/* Toolbar */
-.toolbar { position:sticky; top:0; z-index:10; display:flex; flex-wrap:wrap; gap:8px; align-items:center;
-  margin:16px 0; padding:10px 12px; background:rgba(255,255,255,.95); backdrop-filter:blur(6px);
-  border:1px solid var(--line); border-radius:var(--radius); box-shadow:0 4px 14px rgba(0,0,0,.06); }
-.toolbar .spacer { flex:1; }
+/* Status line and buttons */
 .status { color:var(--accent-dark); font-size:13px; font-weight:600; min-height:1em; }
 button { font:inherit; font-weight:600; padding:7px 14px; border-radius:3px; border:1px solid #aebbb3;
   background:#fff; color:var(--accent-dark); cursor:pointer; }
 button:hover { background:var(--accent-soft); }
 button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
 button.primary:hover { background:var(--accent-dark); }
-button.danger { color:var(--pay); border-color:#d6aaa8; }
-button.danger:hover { background:var(--pay-bg); }
 
-/* Inputs */
+/* Collapsible cards (result sections) */
 details.card { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); margin-bottom:12px; overflow:hidden; }
 details.card > summary { cursor:pointer; list-style:none; padding:13px 16px; display:flex; align-items:center; gap:10px;
   background:#eef2ef; font-weight:700; }
 details.card > summary::-webkit-details-marker { display:none; }
 details.card > summary::before { content:"▸"; transition:transform .15s; }
 details.card[open] > summary::before { transform:rotate(90deg); }
-.badge { margin-left:auto; font-size:12px; font-weight:600; color:var(--muted); }
-.badge.ok { color:var(--get); } .badge.todo { color:var(--warn-ink); }
-.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(230px,1fr)); gap:14px 16px; padding:16px; }
+
+/* Inputs */
 .field label { display:block; font-size:13px; font-weight:600; margin-bottom:4px; }
 .input-wrap { position:relative; }
 input { width:100%; padding:8px 50px 8px 9px; border:1px solid #aebbb3; border-radius:3px; font:inherit; background:#fff; color:var(--ink); }
@@ -45,9 +40,8 @@ input:focus { outline:3px solid rgba(40,104,90,.2); border-color:var(--accent); 
 input.ph { border-color:var(--warn-line); background:var(--warn-bg); color:var(--warn-ink); }
 input.invalid { border-color:var(--pay); background:var(--pay-bg); }
 .unit { position:absolute; right:10px; top:50%; transform:translateY(-50%); color:var(--muted); font-size:12px; pointer-events:none; }
-.hint { margin-top:3px; color:var(--muted); font-size:12px; }
 
-/* Ergebnis */
+/* Result page */
 #results h2 { font-size:20px; margin:4px 0 14px; }
 #results h3 { margin:20px 0 8px; font-size:15px; }
 .payments { list-style:none; margin:0; padding:0; background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); }
@@ -58,8 +52,8 @@ input.invalid { border-color:var(--pay); background:var(--pay-bg); }
 .panel { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); }
 .small { color:var(--muted); font-size:13px; margin:6px 0 0; }
 .notice { padding:10px 0 0; border-top:1px solid var(--line); color:var(--muted); font-size:13px; margin-bottom:12px; }
-.empty { padding:22px; text-align:center; color:var(--muted); background:var(--panel); border:1px dashed #aebbb3; border-radius:var(--radius); }
 
+/* Tables */
 .table-wrap { overflow-x:auto; }
 table { width:100%; border-collapse:collapse; font-size:14px; }
 th, td { padding:7px 12px; border-bottom:1px solid #e6ebe7; text-align:right; vertical-align:top; white-space:nowrap; }
@@ -73,9 +67,7 @@ tr.sep td { background:#f7f9f7; font-weight:700; font-size:13px; color:var(--mut
 .zero { color:#aab4ae; }
 .neg { color:var(--get); }
 
-
-/* Wizard */
-.toolbar { display:none; }
+/* Wizard: progress bar */
 .stepper { display:flex; gap:6px; margin:18px 0 14px; list-style:none; padding:0; counter-reset:s; }
 .stepper li { flex:1; text-align:center; font-size:12px; font-weight:600; color:var(--muted); padding-top:30px; position:relative; cursor:default; }
 .stepper li::before { counter-increment:s; content:counter(s); position:absolute; top:0; left:50%; transform:translateX(-50%);
@@ -89,6 +81,8 @@ tr.sep td { background:#f7f9f7; font-weight:700; font-size:13px; color:var(--mut
 .stepper li.current::before { border-color:var(--accent); background:var(--accent-soft); color:var(--accent-dark); }
 .stepper li.finished { color:#23803d; }
 .stepper li.finished::before { content:"✓"; background:#2e9e4f; border-color:#2e9e4f; color:#fff; }
+
+/* Wizard: steps, sections, fields */
 .step { background:var(--panel); border:1px solid var(--line); border-radius:var(--radius); padding:18px 20px; }
 .step h2 { font-size:19px; margin-bottom:6px; }
 .step .intro { margin:0 0 4px; }
@@ -97,22 +91,27 @@ tr.sep td { background:#f7f9f7; font-weight:700; font-size:13px; color:var(--mut
 .step fieldset > .note { margin:0 0 10px; color:var(--muted); font-size:13px; }
 .pair { display:grid; grid-template-columns:repeat(2, minmax(0, 260px)); gap:12px 24px; }
 @media (max-width:560px) { .pair { grid-template-columns:minmax(0, 1fr); } }
+
+/* Heating electricity check box */
 .calc { margin-top:14px; max-width:640px; font-size:14px; }
 .calc table { font-size:14px; }
 .calc td { padding:5px 10px; }
 .calc .note { margin:8px 0 0; color:var(--muted); font-size:13px; }
 .calc.warn { border:1px solid var(--warn-line); background:var(--warn-bg); padding:10px 12px; border-radius:var(--radius); }
 .calc.warn strong { color:var(--warn-ink); }
+
+/* Field help, radio options, tenant hints, errors */
 .field .help { margin-top:3px; color:var(--muted); font-size:12px; }
 .field.wide { grid-column:1 / -1; }
 .field-label { display:block; font-size:13px; font-weight:600; margin-bottom:4px; }
 .options { display:flex; flex-direction:column; gap:2px; }
 .opt { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:400; padding:4px 0; cursor:pointer; }
 .opt input { width:auto; margin:0; padding:0; accent-color:var(--accent); }
-.pair .field.wide { grid-column:1 / -1; }
 .tenant-info { margin:10px 0 0 !important; padding:8px 10px; background:var(--accent-soft); border-radius:var(--radius); color:var(--ink) !important; }
 .tenant-info:empty { display:none; }
 .errors { margin-top:14px; padding:10px 14px; background:var(--pay-bg); border:1px solid #d6aaa8; color:var(--pay); border-radius:var(--radius); font-size:14px; }
+
+/* Wizard navigation */
 .wizard-nav { display:flex; gap:10px; margin:16px 0; align-items:center; flex-wrap:wrap; }
 .wizard-nav .spacer { flex:1; }
 .wizard-nav button { min-width:120px; }
@@ -121,8 +120,13 @@ tr.sep td { background:#f7f9f7; font-weight:700; font-size:13px; color:var(--mut
 .wizard-nav .extra.pdfs:empty { display:none; }
 button.link { min-width:0; padding:4px 0; border:0; background:none; font-weight:400; text-decoration:underline; color:var(--muted); }
 button.link:hover { background:none; color:var(--ink); }
-@media (max-width:620px) { .stepper li { font-size:0; } .stepper li::before { font-size:12px; } }
-@media (max-width:620px) { main { width:calc(100% - 16px); } .toolbar button { flex:1 1 auto; } .toolbar .spacer { display:none; } }
+
+/* Small screens and print */
+@media (max-width:620px) {
+  .stepper li { font-size:0; }
+  .stepper li::before { font-size:12px; }
+  main { width:calc(100% - 16px); }
+}
 @media print {
   .stepper, .wizard-nav, #inputs, .step { display:none !important; }
   details.card[open] > summary::before { content:""; }
