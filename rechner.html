@@ -111,11 +111,21 @@
   .calc.warn { border:1px solid var(--warn-line); background:var(--warn-bg); padding:10px 12px; border-radius:var(--radius); }
   .calc.warn strong { color:var(--warn-ink); }
   .field .help { margin-top:3px; color:var(--muted); font-size:12px; }
+  .field.wide { grid-column:1 / -1; }
+  .field-label { display:block; font-size:13px; font-weight:600; margin-bottom:4px; }
+  .options { display:flex; flex-direction:column; gap:2px; }
+  .opt { display:flex; align-items:center; gap:8px; font-size:14px; font-weight:400; padding:4px 0; cursor:pointer; }
+  .opt input { width:auto; margin:0; padding:0; accent-color:var(--accent); }
+  .pair .field.wide { grid-column:1 / -1; }
+  .tenant-info { margin:10px 0 0 !important; padding:8px 10px; background:var(--accent-soft); border-radius:var(--radius); color:var(--ink) !important; }
+  .tenant-info:empty { display:none; }
   .errors { margin-top:14px; padding:10px 14px; background:var(--pay-bg); border:1px solid #d6aaa8; color:var(--pay); border-radius:var(--radius); font-size:14px; }
   .wizard-nav { display:flex; gap:10px; margin:16px 0; align-items:center; flex-wrap:wrap; }
   .wizard-nav .spacer { flex:1; }
   .wizard-nav button { min-width:120px; }
   .wizard-nav .extra { flex-basis:100%; display:flex; gap:16px; }
+  .wizard-nav .extra.pdfs { flex-wrap:wrap; gap:8px; }
+  .wizard-nav .extra.pdfs:empty { display:none; }
   button.link { min-width:0; padding:4px 0; border:0; background:none; font-weight:400; text-decoration:underline; color:var(--muted); }
   button.link:hover { background:none; color:var(--ink); }
   @media (max-width:620px) { .stepper li { font-size:0; } .stepper li::before { font-size:12px; } }
@@ -130,7 +140,7 @@
 <body>
 <main>
   <h1>Heizkosten- und Nebenkostenrechner EG/OG</h1>
-  <p class="lede">Zwei Wohnungen, zentrale Gasheizung. Gas rechnet der Vermieter ab; Wasser/Abwasser und Allgemeinstrom laufen über die Zähler des EG. Die Eingaben erfolgen in sechs Schritten, danach folgen Aufteilung, Zahlungen und die Heizkostenabrechnung als PDF.</p>
+  <p class="lede">Zwei Wohnungen, zentrale Gasheizung. Gas rechnet der Vermieter ab; Wasser/Abwasser und Allgemeinstrom laufen über die Zähler des EG. Die Eingaben erfolgen Schritt für Schritt, danach folgen Aufteilung, Zahlungen und die Heizkostenabrechnungen als PDF – bei einem Mieterwechsel für jeden Mieter getrennt.</p>
 
   <nav aria-label="Fortschritt"><ol class="stepper" id="stepper"></ol></nav>
   <div id="inputs"></div>
@@ -144,13 +154,52 @@
 <script>
 const storageKey = "eg-og-heizkosten-rechner-v1";
 
+// ---------- Mieterwechsel ----------
+const MAX_TENANTS = 3;
+const changed = (v, u) => v.changeMode === "both" || v.changeMode === u;
+const tenantCount = (v, u) => (changed(v, u) ? (v[u + "Count"] === "3" ? 3 : 2) : 1);
+const ordinal = i => ["", "1. Mieter", "2. Mieter", "3. Mieter"][i];
+
+// Felder je Wohnung: Anzahl Mieter, dann je Mieter Name, Auszug, Zwischenablesung, Vorauszahlungen
+function tenantSets(u) {
+  const U = u.toUpperCase(), id = (i, k) => `${u}T${i}${k}`;
+  const sets = [{ legend:`${U}: Anzahl Mieter im Abrechnungszeitraum`, show:v => changed(v, u), fields:[
+    { id:u + "Count", label:"Anzahl Mieter", full:`Anzahl Mieter ${U}`, text:true, value:"2",
+      options:[["2", "2 Mieter (ein Wechsel)"], ["3", "3 Mieter (zwei Wechsel)"]],
+      help:"Leerstand zwischen zwei Mietern als eigenen „Mieter“ mit dem Namen „Leerstand (Vermieter)“ erfassen." },
+  ]}];
+  for (let i = 1; i <= MAX_TENANTS; i++) {
+    const active = v => changed(v, u) && i <= tenantCount(v, u);
+    const notLast = v => changed(v, u) && i < tenantCount(v, u);
+    const who = `${U}, ${ordinal(i)}`;
+    sets.push({ legend:`${U} – ${ordinal(i)}`, show:active, info:id(i, "Info"), fields:[
+      { id:id(i, "Name"), label:"Name", full:`${who}: Name`, text:true, req:1, show:active },
+      { id:id(i, "Out"), label:"Auszug am", full:`${who}: Auszugsdatum`, text:true, ph:"30.06.2026", req:1, show:notLast,
+        help:"Letzter Tag der Mietzeit (TT.MM.JJJJ). Der nächste Mieter zieht am Folgetag ein." },
+      { id:id(i, "Heat"), label:"Wärme Heizung bis Auszug", full:`${who}: Wärme Heizung`, unit:"kWh", ph:"3100", req:1, show:notLast,
+        help:i === 1 ? "Zwischenablesung: Verbrauch vom Beginn des Zeitraums bis zum Auszug." : "Zwischenablesung: Verbrauch vom Einzug bis zum Auszug." },
+      { id:id(i, "Ww"), label:"Warmwasser bis Auszug", full:`${who}: Warmwasser`, unit:"m³", ph:"14", req:1, show:notLast },
+      { id:id(i, "Prepay"), label:"Gas-Vorauszahlungen", full:`${who}: Gas-Vorauszahlungen`, unit:"€", ph:"450,00", show:active,
+        help:"Summe der Abschläge dieses Mieters an den Vermieter." },
+    ]});
+  }
+  return sets;
+}
+
 // Wizard-Schritte: jeder Schritt besteht aus Abschnitten (sets), EG/OG stehen immer nebeneinander.
 const groups = [
   { title:"Wohnungen", intro:"Grunddaten der beiden Wohnungen und der Abrechnungszeitraum.",
     sets:[
-      { legend:"Abrechnungszeitraum", note:"Die Dauer wird für die CO₂-Stufe auf 12 Monate hochgerechnet.", fields:[
+      { legend:"Mieter im Abrechnungszeitraum", fields:[
+        { id:"changeMode", label:"Gab es im Abrechnungszeitraum einen Mieterwechsel (Ein- oder Auszug)?", full:"Mieterwechsel", text:true, value:"none",
+          options:[["none", "Nein – beide Parteien waren den ganzen Abrechnungszeitraum da"], ["eg", "Ja, im EG"], ["og", "Ja, im OG"], ["both", "Ja, im EG und im OG"]],
+          help:"Abgerechnet wird trotzdem erst nach Ende des Abrechnungszeitraums – dann für jeden Mieter getrennt." },
+      ]},
+      { legend:"Abrechnungszeitraum", note:"Die Dauer wird für die CO₂-Stufe auf 12 Monate hochgerechnet. Beginn und Ende im Format TT.MM.JJJJ – bei einem Mieterwechsel erforderlich.", fields:[
         { id:"period", label:"Bezeichnung", text:true, ph:"2026", help:"Optional, nur zur Beschriftung." },
         { id:"billingMonths", label:"Dauer", unit:"Monate", value:"12", req:1 },
+        { id:"periodFrom", label:"Beginn", full:"Beginn des Abrechnungszeitraums", text:true, value:"[01.01.2026]" },
+        { id:"periodTo", label:"Ende", full:"Ende des Abrechnungszeitraums", text:true, value:"[31.12.2026]" },
       ]},
       { legend:"Wohnfläche", note:"Laut Mietvertrag. Bestimmt die Grundkosten (30 %).", fields:[
         { id:"areaEg", label:"EG", full:"Wohnfläche EG", unit:"m²", value:"78", req:1 },
@@ -166,9 +215,9 @@ const groups = [
         { id:"co2Cost", label:"CO₂-Kosten", unit:"€", ph:"145,00" },
         { id:"co2Kg", label:"CO₂-Ausstoß", unit:"kg", ph:"3200" },
       ]},
-      { legend:"Gas-Vorauszahlungen im Jahr", note:"Summe der Abschläge an den Vermieter.", fields:[
-        { id:"gasPrepayEg", label:"EG", full:"Gas-Vorauszahlung EG", unit:"€", ph:"900,00" },
-        { id:"gasPrepayOg", label:"OG", full:"Gas-Vorauszahlung OG", unit:"€", ph:"900,00" },
+      { legend:"Gas-Vorauszahlungen im Jahr", note:"Summe der Abschläge an den Vermieter. Bei einem Mieterwechsel werden sie je Mieter im Schritt „Mieterwechsel“ erfasst.", fields:[
+        { id:"gasPrepayEg", label:"EG", full:"Gas-Vorauszahlung EG", unit:"€", ph:"900,00", show:v => !changed(v, "eg") },
+        { id:"gasPrepayOg", label:"OG", full:"Gas-Vorauszahlung OG", unit:"€", ph:"900,00", show:v => !changed(v, "og") },
       ]},
   ]},
   { title:"Wärme & Warmwasser", intro:"Verbrauch im Abrechnungszeitraum (Endstand minus Anfangsstand), nicht der Zählerstand.",
@@ -208,11 +257,12 @@ const groups = [
         { id:"lightShare", label:"Mindestanteil Beleuchtung", unit:"%", value:"10", req:1, help:"Wird nicht der Heizung zugerechnet." },
       ]},
   ]},
+  { title:"Mieterwechsel", cond:v => v.changeMode !== "none",
+    intro:"Bei einem Mieterwechsel wird jede Wohnung auf die Mieter aufgeteilt (§ 9b HeizkostenV): Verbrauchskosten nach der Zwischenablesung am Auszugstag, Grundkosten Heizung nach Gradtagszahlen, Grundkosten Warmwasser nach Tagen. Für den letzten Mieter ergibt sich der Verbrauch aus dem Jahresverbrauch abzüglich der Vormieter.",
+    sets:[...tenantSets("eg"), ...tenantSets("og")] },
   { title:"Abrechnung", intro:"Pflichtangaben für die Heizkostenabrechnung als PDF. Werte in [eckigen Klammern] sind Platzhalter: Sie erscheinen im PDF rot markiert, und das PDF trägt den Vermerk „Entwurf“, bis alles ausgefüllt ist.",
     sets:[
-      { legend:"Abrechnungszeitraum (§ 556 BGB)", note:"Exakte Daten im Format TT.MM.JJJJ.", fields:[
-        { id:"periodFrom", label:"Beginn", text:true, value:"[01.01.2026]" },
-        { id:"periodTo", label:"Ende", text:true, value:"[31.12.2026]" },
+      { legend:"Datum", fields:[
         { id:"billDate", label:"Datum der Abrechnung", text:true, value:"[TT.MM.JJJJ]" },
       ]},
       { legend:"Vermieter", fields:[
@@ -223,17 +273,17 @@ const groups = [
       ]},
       { legend:"Gebäude und Mieter", fields:[
         { id:"propertyAddress", label:"Anschrift des Hauses", text:true, value:"[Straße Nr., PLZ Ort]" },
-        { id:"tenantEg", label:"Mieter EG", full:"Name Mieter EG", text:true, value:"[Name Mieter EG]" },
-        { id:"tenantOg", label:"Mieter OG", full:"Name Mieter OG", text:true, value:"[Name Mieter OG]" },
+        { id:"tenantEg", label:"Mieter EG", full:"Name Mieter EG", text:true, value:"[Name Mieter EG]", show:v => !changed(v, "eg") },
+        { id:"tenantOg", label:"Mieter OG", full:"Name Mieter OG", text:true, value:"[Name Mieter OG]", show:v => !changed(v, "og") },
       ]},
       { legend:"Weitere Angaben der Gasrechnung (§ 6a HeizkostenV)", note:"Leer gelassene Felder erscheinen im PDF als fehlende Angabe.", fields:[
         { id:"gasKwh", label:"Gasverbrauch", unit:"kWh", ph:"9500" },
         { id:"gasVat", label:"Enthaltene Umsatzsteuer", full:"Umsatzsteuer Gas", unit:"€", ph:"287,00" },
         { id:"gasEnergyTax", label:"Enthaltene Energiesteuer", full:"Energiesteuer Gas", unit:"€", ph:"52,00" },
       ]},
-      { legend:"Vorjahresverbrauch Heizung + Warmwasser (§ 6a HeizkostenV)", note:"Aus der Vorjahresabrechnung, für den Pflichtvergleich.", fields:[
-        { id:"prevEg", label:"EG", full:"Vorjahresverbrauch EG", unit:"kWh", ph:"9800" },
-        { id:"prevOg", label:"OG", full:"Vorjahresverbrauch OG", unit:"kWh", ph:"10100" },
+      { legend:"Vorjahresverbrauch Heizung + Warmwasser (§ 6a HeizkostenV)", note:"Aus der Vorjahresabrechnung, für den Pflichtvergleich. Entfällt für Wohnungen mit Mieterwechsel.", fields:[
+        { id:"prevEg", label:"EG", full:"Vorjahresverbrauch EG", unit:"kWh", ph:"9800", show:v => !changed(v, "eg") },
+        { id:"prevOg", label:"OG", full:"Vorjahresverbrauch OG", unit:"kWh", ph:"10100", show:v => !changed(v, "og") },
       ]},
   ]},
 ];
@@ -247,8 +297,16 @@ const $ = id => document.getElementById(id);
 const RESULT_STEP = groups.length;
 let step = 0;
 
-const fieldHtml = f => `
-      <div class="field">
+const fieldHtml = f => f.options ? `
+      <div class="field wide" data-field="${f.id}">
+        <span class="field-label">${f.label}</span>
+        <div class="options" role="radiogroup">${f.options.map(([val, t]) => `
+          <label class="opt"><input type="radio" name="${f.id}-opt" value="${val}"> ${t}</label>`).join("")}
+        </div>
+        <input type="hidden" id="${f.id}" value="${f.value ?? ""}">
+        ${f.help ? `<div class="help">${f.help}</div>` : ""}
+      </div>` : `
+      <div class="field" data-field="${f.id}">
         <label for="${f.id}">${f.label}</label>
         <div class="input-wrap">
           <input id="${f.id}" ${f.text ? 'class="plain"' : 'inputmode="decimal"'} value="${f.value ?? ""}" placeholder="${f.ph ? "z. B. " + f.ph : ""}" autocomplete="off">
@@ -259,14 +317,15 @@ const fieldHtml = f => `
 
 $("inputs").innerHTML = groups.map((g, gi) => `
   <section class="step" id="step${gi}" hidden>
-    <h2>Schritt ${gi + 1}: ${g.title}</h2>
+    <h2>Schritt <span class="step-no">${gi + 1}</span>: ${g.title}</h2>
     <p class="intro">${g.intro}</p>
-    ${g.sets.map(s => `
-    <fieldset>
+    ${g.sets.map((s, si) => `
+    <fieldset data-set="${gi}-${si}">
       <legend>${s.legend}</legend>
       ${s.note ? `<p class="note">${s.note}</p>` : ""}
       <div class="pair">${s.fields.map(fieldHtml).join("")}</div>
       ${s.check ? '<div class="calc" id="elCheck" aria-live="polite"></div>' : ""}
+      ${s.info ? `<p class="note tenant-info" id="${s.info}" aria-live="polite"></p>` : ""}
     </fieldset>`).join("")}
     <div class="errors" id="err${gi}" hidden></div>
   </section>`).join("");
@@ -280,7 +339,93 @@ function parseNumber(id) {
   const n = Number(c.includes(",") ? c.replace(/\./g, "").replace(",", ".") : c);
   return Number.isFinite(n) ? n : NaN;
 }
-const collect = () => Object.fromEntries(inputIds.map(id => [id, textIds.has(id) ? $(id).value.trim() : parseNumber(id)]));
+function collect() {
+  const v = Object.fromEntries(inputIds.map(id => [id, textIds.has(id) ? $(id).value.trim() : parseNumber(id)]));
+  // Bei Mieterwechsel: Vorauszahlungen der Wohnung = Summe der Mieter
+  for (const u of ["eg", "og"]) if (changed(v, u)) {
+    let sum = 0;
+    for (let i = 1; i <= tenantCount(v, u); i++) sum += v[`${u}T${i}Prepay`] || 0;
+    v[u === "eg" ? "gasPrepayEg" : "gasPrepayOg"] = sum;
+  }
+  return v;
+}
+
+// ---------- Sichtbarkeit (Mieterwechsel blendet Felder und einen Schritt ein/aus) ----------
+const fieldById = Object.fromEntries(allFields.map(f => [f.id, f]));
+const setOf = {};
+groups.forEach(g => g.sets.forEach(st => st.fields.forEach(f => (setOf[f.id] = st))));
+const isShown = (id, v) => {
+  const f = fieldById[id], st = setOf[id];
+  return (!f.show || f.show(v)) && (!st.show || st.show(v));
+};
+const isActive = (i, v = collect()) => i >= groups.length || !groups[i].cond || groups[i].cond(v);
+
+function applyVisibility() {
+  const v = collect();
+  allFields.forEach(f => { $(f.id).closest(".field").hidden = !isShown(f.id, v); });
+  groups.forEach((g, gi) => g.sets.forEach((st, si) => {
+    const box = document.querySelector(`[data-set="${gi}-${si}"]`);
+    if (box) box.hidden = (st.show && !st.show(v)) || !st.fields.some(f => isShown(f.id, v));
+  }));
+  document.querySelectorAll("#stepper li").forEach((li, i) => { li.hidden = !isActive(i, v); });
+  renderTenantInfo(v);
+}
+// Radio-Buttons spiegeln das versteckte Feld (damit Speichern/Laden unverändert funktioniert)
+function syncRadios() {
+  allFields.filter(f => f.options).forEach(f => {
+    document.querySelectorAll(`input[name="${f.id}-opt"]`).forEach(rb => { rb.checked = rb.value === $(f.id).value; });
+  });
+}
+
+// ---------- Mieter-Zeiträume ----------
+const DAY = 864e5;
+const addDays = (d, n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
+const daysIncl = (a, b) => Math.round((b - a) / DAY) + 1;
+const fmtDate = d => (d ? d.toLocaleDateString("de-DE", { day:"2-digit", month:"2-digit", year:"numeric" }) : "");
+// Gradtagszahlen (Promille je Monat, Summe 1000) – übliche Verteiltabelle für Heizkosten bei Nutzerwechsel
+const GRADTAG = [170, 150, 130, 80, 40, 40 / 3, 40 / 3, 40 / 3, 30, 80, 120, 160];
+function gradtag(from, to) {
+  let sum = 0;
+  for (let d = new Date(from); d <= to; d = addDays(d, 1))
+    sum += GRADTAG[d.getMonth()] / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  return sum;
+}
+
+// Mieter einer Wohnung mit Zeitraum und Verbrauch. Ohne Wechsel: ein Mieter für den ganzen Zeitraum.
+function tenantSegments(v, u) {
+  const Cap = u === "eg" ? "Eg" : "Og";
+  const from = parseDate(v.periodFrom), to = parseDate(v.periodTo);
+  const n = tenantCount(v, u);
+  if (n === 1) return [{ u, i:1, n, nameId:"tenant" + Cap, name:v["tenant" + Cap], from, to,
+    days: from && to ? daysIncl(from, to) : null, heat:v["heat" + Cap], ww:v["ww" + Cap], prepay:v["gasPrepay" + Cap] }];
+  const segs = [];
+  let start = from, heatSum = 0, wwSum = 0;
+  for (let i = 1; i <= n; i++) {
+    const last = i === n;
+    const end = last ? to : parseDate(v[`${u}T${i}Out`]);
+    const heat = last ? v["heat" + Cap] - heatSum : v[`${u}T${i}Heat`];
+    const ww = last ? v["ww" + Cap] - wwSum : v[`${u}T${i}Ww`];
+    heatSum += heat; wwSum += ww;
+    segs.push({ u, i, n, nameId:`${u}T${i}Name`, name:v[`${u}T${i}Name`], from:start, to:end,
+      days: start && end ? daysIncl(start, end) : null, heat, ww, prepay:v[`${u}T${i}Prepay`] || 0 });
+    start = end ? addDays(end, 1) : null;
+  }
+  return segs;
+}
+
+// Hinweiszeile je Mieter im Schritt „Mieterwechsel“
+function renderTenantInfo(v) {
+  for (const u of ["eg", "og"]) for (let i = 1; i <= MAX_TENANTS; i++) {
+    const box = $(`${u}T${i}Info`);
+    if (!box) continue;
+    if (!changed(v, u) || i > tenantCount(v, u)) { box.textContent = ""; continue; }
+    const sg = tenantSegments(v, u)[i - 1];
+    const span = sg.from && sg.to && sg.to >= sg.from ? `${fmtDate(sg.from)} – ${fmtDate(sg.to)} (${sg.days} Tage)` : "Zeitraum noch unvollständig";
+    box.textContent = i === sg.n
+      ? `Mietzeit ${span}. Verbrauch aus Jahreswert abzüglich Vormieter: Heizung ${Number.isFinite(sg.heat) ? num(sg.heat, 0) : "?"} kWh, Warmwasser ${Number.isFinite(sg.ww) ? num(sg.ww, 3) : "?"} m³.`
+      : `Mietzeit ${span}.`;
+  }
+}
 // "TT.MM.JJJJ" -> Date (nur echte Kalenderdaten), sonst null
 function parseDate(s) {
   const m = /^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(String(s ?? "").trim());
@@ -310,13 +455,47 @@ const stages = [
 
 function validate(v) {
   const e = [];
-  for (const id of inputIds) if (!textIds.has(id) && Number.isNaN(v[id])) e.push([id, `${labelOf[id]} ist keine gültige Zahl.`]);
-  for (const id of ["periodFrom", "periodTo", "billDate"])
+  for (const id of inputIds) if (!textIds.has(id) && isShown(id, v) && Number.isNaN(v[id])) e.push([id, `${labelOf[id]} ist keine gültige Zahl.`]);
+  const dateIds = ["periodFrom", "periodTo", "billDate"];
+  for (const u of ["eg", "og"]) for (let i = 1; i < tenantCount(v, u); i++) dateIds.push(`${u}T${i}Out`);
+  for (const id of dateIds)
     if (v[id] && !isPlaceholder(v[id]) && !parseDate(v[id])) e.push([id, `${labelOf[id]}: bitte als TT.MM.JJJJ eintragen.`]);
   if (e.length) return e;
   const from = parseDate(v.periodFrom), to = parseDate(v.periodTo);
   if (from && to && to <= from) e.push(["periodTo", "Ende des Abrechnungszeitraums muss nach dem Beginn liegen."]);
-  if (from && to && (to - from) / 864e5 > 366) e.push(["periodTo", "Der Abrechnungszeitraum darf höchstens 12 Monate umfassen (§ 556 Abs. 3 BGB)."]);
+  if (from && to && daysIncl(from, to) > 366) e.push(["periodTo", "Der Abrechnungszeitraum darf höchstens 12 Monate umfassen (§ 556 Abs. 3 BGB)."]);
+  if (from && to && to > from && Math.abs(daysIncl(from, to) / 30.4375 - v.billingMonths) > 0.6)
+    e.push(["billingMonths", `Die Dauer passt nicht zum Zeitraum ${fmtDate(from)} – ${fmtDate(to)} (${num(daysIncl(from, to) / 30.4375, 1)} Monate).`]);
+
+  // Mieterwechsel (§ 9b HeizkostenV)
+  if (v.changeMode !== "none") {
+    if (!from) e.push(["periodFrom", "Bei einem Mieterwechsel wird der genaue Beginn des Abrechnungszeitraums benötigt."]);
+    if (!to) e.push(["periodTo", "Bei einem Mieterwechsel wird das genaue Ende des Abrechnungszeitraums benötigt."]);
+    for (const u of ["eg", "og"]) {
+      if (!changed(v, u)) continue;
+      const U = u.toUpperCase(), n = tenantCount(v, u), Cap = u === "eg" ? "Eg" : "Og";
+      let prev = from ? addDays(from, -1) : null, heatSum = 0, wwSum = 0;
+      for (let i = 1; i <= n; i++) {
+        const nameId = `${u}T${i}Name`;
+        if (v[nameId] && isPlaceholder(v[nameId])) e.push([nameId, `${labelOf[nameId]} bitte eintragen.`]);
+        if ((v[`${u}T${i}Prepay`] || 0) < 0) e.push([`${u}T${i}Prepay`, `${labelOf[`${u}T${i}Prepay`]} darf nicht negativ sein.`]);
+        if (i === n) break;
+        const outId = `${u}T${i}Out`, out = parseDate(v[outId]);
+        if (out && from && to) {
+          if (out < from || out >= to) e.push([outId, `${labelOf[outId]} muss im Abrechnungszeitraum liegen und vor dessen Ende (${fmtDate(to)}).`]);
+          else if (prev && out <= prev) e.push([outId, `${labelOf[outId]} muss nach dem Auszug des vorherigen Mieters liegen.`]);
+        }
+        if (out) prev = out;
+        for (const [k, word] of [["Heat", "Wärme"], ["Ww", "Warmwasser"]])
+          if (v[`${u}T${i}${k}`] < 0) e.push([`${u}T${i}${k}`, `${labelOf[`${u}T${i}${k}`]} darf nicht negativ sein.`]);
+        heatSum += v[`${u}T${i}Heat`] || 0; wwSum += v[`${u}T${i}Ww`] || 0;
+      }
+      if (heatSum > v["heat" + Cap] + 1e-9)
+        e.push([`${u}T${n - 1}Heat`, `Die Wärme der Vormieter im ${U} (${num(heatSum, 0)} kWh) ist größer als der Jahresverbrauch ${U} (${num(v["heat" + Cap], 0)} kWh, Schritt „Wärme & Warmwasser“).`]);
+      if (wwSum > v["ww" + Cap] + 1e-9)
+        e.push([`${u}T${n - 1}Ww`, `Das Warmwasser der Vormieter im ${U} (${num(wwSum, 3)} m³) ist größer als der Jahresverbrauch ${U} (${num(v["ww" + Cap], 3)} m³).`]);
+    }
+  }
   for (const id of ["gasKwh", "gasVat", "gasEnergyTax", "prevEg", "prevOg"]) if (v[id] < 0) e.push([id, `${labelOf[id]} darf nicht negativ sein.`]);
   for (const id of ["areaEg", "areaOg", "gasCost", "billingMonths"]) if (v[id] <= 0) e.push([id, `${labelOf[id]} muss größer als 0 sein.`]);
   for (const id of ["co2Cost", "co2Kg", "gasPrepayEg", "gasPrepayOg"]) if (v[id] < 0) e.push([id, `${labelOf[id]} darf nicht negativ sein.`]);
@@ -397,6 +576,83 @@ function compute(v) {
   return r;
 }
 
+// ---------- Aufteilung je Mieter (§ 9b HeizkostenV) ----------
+const round2 = x => Math.round((x + Math.sign(x) * Number.EPSILON) * 100) / 100;
+// Betrag nach Anteilen aufteilen; gerundete Teile ergeben exakt den gerundeten Gesamtbetrag
+function splitAmount(total, shares) {
+  const T = round2(total);
+  let acc = 0;
+  return shares.map((sh, k) => {
+    if (k === shares.length - 1) return round2(T - acc);
+    const x = round2(total * sh); acc += x; return x;
+  });
+}
+const overlapDays = (a, b) => {
+  if (!a.from || !a.to || !b.from || !b.to) return 0;
+  const s0 = a.from > b.from ? a.from : b.from, e0 = a.to < b.to ? a.to : b.to;
+  return e0 >= s0 ? daysIncl(s0, e0) : 0;
+};
+
+function computeTenants(r) {
+  const v = r.v;
+  const from = parseDate(v.periodFrom), to = parseDate(v.periodTo);
+  const periodDays = from && to ? daysIncl(from, to) : null;
+  const periodGt = from && to ? gradtag(from, to) : null;
+  const t = { periodDays, periodGt };
+  for (const u of ["eg", "og"]) {
+    const Cap = u === "eg" ? "Eg" : "Og";
+    const segs = tenantSegments(v, u), n = segs.length;
+    const heatU = v["heat" + Cap], wwU = v["ww" + Cap], dU = r["d" + Cap];
+    const segD = segs.map(sg => sg.heat + v.wwHeatTotal * share(sg.ww, r.wwM3));
+    const one = [1];
+    const day = n === 1 ? one : segs.map(sg => sg.days / periodDays);
+    const gt = n === 1 ? one : segs.map(sg => gradtag(sg.from, sg.to) / periodGt);
+    const heat = n === 1 ? one : heatU > 0 ? segs.map(sg => sg.heat / heatU) : gt;
+    const ww = n === 1 ? one : wwU > 0 ? segs.map(sg => sg.ww / wwU) : day;
+    const d = n === 1 ? one : dU > 0 ? segD.map(x => x / dU) : day;
+    const parts = {
+      heatBase: splitAmount(r["heatBase" + Cap], gt),
+      heatUse: splitAmount(r["heatUse" + Cap], heat),
+      wwBase: splitAmount(r["wwBase" + Cap], day),
+      wwUse: splitAmount(r["wwUse" + Cap], ww),
+      co2: splitAmount(r["co2" + Cap], d),
+      freshWw: splitAmount(wwU * v.freshPrice, ww),
+      refillFresh: splitAmount(r.refillFresh / 2, day),
+      wasteWw: splitAmount(wwU * v.wastePrice, ww),
+      refillWaste: splitAmount(r.refillWaste / 2, day),
+      elHeat: splitAmount(r["elHeat" + Cap], d),
+      light: splitAmount(r.elRestCost / 2, day),
+    };
+    segs.forEach((sg, k) => {
+      for (const key in parts) sg[key] = parts[key][k];
+      sg.share = { day:day[k], gt:gt[k], heat:heat[k], ww:ww[k], d:d[k] };
+      sg.gtVal = n > 1 ? gradtag(sg.from, sg.to) : null;
+      sg.kwh = segD[k];
+      sg.ds = share(segD[k], r.dEg + r.dOg);
+      sg.gas = round2(sg.heatBase + sg.heatUse + sg.wwBase + sg.wwUse);
+      sg.total = round2(sg.gas + sg.co2);
+      sg.prepayR = round2(sg.prepay);
+      sg.balance = round2(sg.total - sg.prepayR);   // > 0 Nachzahlung, < 0 Guthaben
+      sg.water = round2(sg.freshWw + sg.refillFresh + sg.wasteWw + sg.refillWaste);
+      sg.el = round2(sg.elHeat + sg.light);
+      sg.util = round2(sg.water + sg.el);
+      sg.refundTo = []; sg.refundFrom = [];
+    });
+    t[u] = segs;
+  }
+  // Erstattung OG -> EG: jeder OG-Mieter an den EG-Mieter, der im selben Zeitraum vorgelegt hat
+  t.og.forEach(o => {
+    const w = t.eg.length === 1 ? [1] : t.eg.map(e => share(overlapDays(o, e), o.days));
+    splitAmount(o.util, w).forEach((amount, k) => {
+      const e = t.eg[k];
+      o.refundTo.push({ seg:e, amount, days:overlapDays(o, e) });
+      e.refundFrom.push({ seg:o, amount, days:overlapDays(o, e) });
+    });
+  });
+  return t;
+}
+const segLabel = sg => (sg.n > 1 ? `${sg.u.toUpperCase()} (${sg.name}, ${fmtDate(sg.from)} – ${fmtDate(sg.to)})` : sg.u.toUpperCase());
+
 // ---------- Darstellung ----------
 const lbl = (label, base) => `<td>${label}${base ? `<span class="base">${base}</span>` : ""}</td>`;
 const row = (label, base, eg, og, cls = "") =>
@@ -418,12 +674,19 @@ function render(r) {
   const head5 = ["Position", "EG", "OG", "Gesamt"];
   const row2 = (label, eg, og, cls = "") => `<tr class="${cls}"><td>${label}</td>${cell(eg)}${cell(og)}</tr>`;
 
+  const t = computeTenants(r);
+  const segs = [...t.eg, ...t.og];
+  const anyChange = segs.some(sg => sg.n > 1);
+  const L = sg => esc(segLabel(sg));
+  const refunds = t.og.flatMap(o => o.refundTo.filter(x => x.amount > 0).map(x => payment(L(o), L(x.seg), x.amount,
+    t.eg.length === 1 && t.og.length === 1
+      ? `Wasser/Abwasser ${eur(o.water)} + Strom ${eur(o.el)}, vom EG vorgelegt`
+      : `Anteil Wasser/Abwasser und Strom für ${x.days} gemeinsame Tage, vom EG vorgelegt`)));
   const overview = `
     <h3>Zahlungen</h3>
     <ul class="payments">
-      ${gasPayment("EG", r.gasTotEg, v.gasPrepayEg, r.balEg)}
-      ${gasPayment("OG", r.gasTotOg, v.gasPrepayOg, r.balOg)}
-      ${payment("OG", "EG", r.ogToEg, `Wasser/Abwasser ${eur(r.waterOg)} + Strom ${eur(r.elOg)}, vom EG vorgelegt`)}
+      ${segs.map(sg => gasPayment(L(sg), sg.total, sg.prepayR, sg.balance)).join("")}
+      ${refunds.join("")}
     </ul>
     <h3>Kosten je Wohnung</h3>
     <div class="panel">${table(["", "EG", "OG"], [
@@ -475,6 +738,17 @@ function render(r) {
     row("Strom, zunächst vom EG bezahlt", eur(r.elTotalCost), r.elEg, r.elOg, "total"),
   ].join(""));
 
+  // Aufteilung bei Mieterwechsel
+  const tenantRows = segs.filter(sg => sg.n > 1).map(sg => `<tr>
+      <td>${esc(sg.u.toUpperCase())}: ${esc(sg.name)}<span class="base">${fmtDate(sg.from)} – ${fmtDate(sg.to)}, ${sg.days} Tage</span></td>
+      <td>${num(sg.gtVal, 1)} ‰<span class="base">Tage ${pct(sg.share.day)}</span></td>
+      <td>${num(sg.heat, 0)} kWh<span class="base">${num(sg.ww, 3)} m³</span></td>
+      ${cell(sg.gas)}${cell(sg.co2)}${cell(sg.prepayR)}${cell(sg.balance)}${cell(sg.util)}</tr>`).join("");
+  const tenants = anyChange ? `<div class="table-wrap"><table><thead><tr>
+      <th>Mieter</th><th>Gradtage</th><th>Verbrauch</th><th>Heizung/WW</th><th>CO₂</th><th>Vorauszahlung</th><th>Saldo Gas</th><th>Wasser/Strom</th>
+    </tr></thead><tbody>${tenantRows}</tbody></table></div>
+    <p class="small" style="padding:0 12px 12px">Verbrauchskosten nach Zwischenablesung, Grundkosten Heizung nach Gradtagszahlen (Jahr = 1000 ‰), Grundkosten Warmwasser nach Tagen (§ 9b HeizkostenV). Saldo positiv = Nachzahlung.</p>` : "";
+
   $("results").innerHTML = `
     <h2>Ergebnis${v.period ? ` ${esc(v.period)}` : ""}</h2>
     ${overview}
@@ -482,7 +756,8 @@ function render(r) {
     ${section("1. Gas ohne CO₂-Kosten (Wärmemenge und 30/70-Regel)", gas)}
     ${section("2. CO₂-Kosten (CO₂-Kostenaufteilungsgesetz)", co2)}
     ${section("3. Wasser/Abwasser (Kaltwasser für Warmwasser/Heizung über EG)", water)}
-    ${section("4. Strom (Allgemeinstrom über EG, Heizungsstrom abgezogen)", power)}`;
+    ${section("4. Strom (Allgemeinstrom über EG, Heizungsstrom abgezogen)", power)}
+    ${anyChange ? section("5. Aufteilung bei Mieterwechsel (§ 9b HeizkostenV)", tenants, true) : ""}`;
 }
 
 function renderPowerCheck() {
@@ -518,8 +793,9 @@ function stepErrors(i) {
   const g = groups[i], v = collect();
   const ids = g.fields.map(f => f.id);
   const errs = [];
+  if (!isActive(i, v)) return [];
   g.fields.forEach(f => {
-    if (f.req && $(f.id).value.trim() === "") errs.push([f.id, `${f.label}: bitte einen Wert eintragen.`]);
+    if (f.req && isShown(f.id, v) && $(f.id).value.trim() === "") errs.push([f.id, `${labelOf[f.id]}: bitte einen Wert eintragen.`]);
   });
   if (!errs.length) errs.push(...validate(v).filter(([id]) => ids.includes(id)));
   return errs;
@@ -551,9 +827,18 @@ function firstBadStep() {
   return -1;
 }
 
+// nächster / vorheriger aktiver Schritt (der Schritt „Mieterwechsel“ entfällt ohne Wechsel)
+const nextActive = (n, dir) => { let i = n + dir; while (i > 0 && i < RESULT_STEP && !isActive(i)) i += dir; return Math.max(0, i); };
+
 function go(n) {
   step = n;
-  groups.forEach((_, i) => $("step" + i).hidden = i !== n);
+  applyVisibility();
+  const v = collect();
+  let no = 0;
+  groups.forEach((_, i) => {
+    $("step" + i).hidden = i !== n;
+    if (isActive(i, v)) $("step" + i).querySelector(".step-no").textContent = ++no;
+  });
   $("inputs").hidden = n === RESULT_STEP;
   $("results").hidden = n !== RESULT_STEP;
   document.querySelectorAll("#stepper li").forEach((li, i) => {
@@ -565,23 +850,32 @@ function go(n) {
     if (bad >= 0) { go(bad); showStepErrors(bad, stepErrors(bad)); return; }
     render(compute(collect()));
   }
+  const segsAll = n === RESULT_STEP ? [...tenantSegments(v, "eg"), ...tenantSegments(v, "og")] : [];
+  const pdfButtons = segsAll.map(sg => {
+    const U = sg.u.toUpperCase();
+    const who = sg.n > 1 ? ` – ${esc(sg.name)} (${fmtDate(sg.from)} – ${fmtDate(sg.to)})` : "";
+    return `<button data-pdf="${sg.u}:${sg.i}">PDF-Abrechnung ${U}${who}</button>`;
+  }).join("");
   const last = n === RESULT_STEP;
   $("nav").innerHTML = `
     ${n > 0 ? '<button id="back">← Zurück</button>' : ""}
     <span class="spacer"></span>
-    ${last ? '<button id="pdfEg">PDF-Abrechnung EG</button><button id="pdfOg">PDF-Abrechnung OG</button><button id="print">Drucken</button><button class="primary" id="save">Werte speichern</button><div class="extra"><button class="link" id="reset">Neu beginnen</button><button class="link" id="clear">Gespeicherte Werte löschen</button></div>'
-           : `<button class="primary" id="next">${n === groups.length - 1 ? "Ergebnis berechnen" : "Weiter →"}</button>`}`;
-  if ($("back")) $("back").onclick = () => go(n - 1);
+    ${last ? `<button id="print">Drucken</button><button class="primary" id="save">Werte speichern</button><div class="extra pdfs">${pdfButtons}</div><div class="extra"><button class="link" id="reset">Neu beginnen</button><button class="link" id="clear">Gespeicherte Werte löschen</button></div>`
+           : `<button class="primary" id="next">${nextActive(n, 1) >= RESULT_STEP ? "Ergebnis berechnen" : "Weiter →"}</button>`}`;
+  if ($("back")) $("back").onclick = () => go(nextActive(n, -1));
+  document.querySelectorAll("#nav [data-pdf]").forEach(b => b.onclick = () => {
+    const [u, i] = b.dataset.pdf.split(":");
+    exportPdf(u, +i);
+  });
   if ($("next")) $("next").onclick = next;
   if ($("save")) $("save").onclick = saveValues;
   if ($("print")) $("print").onclick = () => window.print();
-  if ($("pdfEg")) $("pdfEg").onclick = () => exportPdf("EG");
-  if ($("pdfOg")) $("pdfOg").onclick = () => exportPdf("OG");
   if ($("clear")) $("clear").onclick = () => { localStorage.removeItem(storageKey); say("Gespeicherte Werte gelöscht."); };
   if ($("reset")) $("reset").onclick = () => {
     if (!confirm("Alle Eingaben zurücksetzen und neu beginnen?")) return;
     allFields.forEach(f => $(f.id).value = f.value ?? "");
     textIds.forEach(markPlaceholder);
+    syncRadios();
     go(0);
   };
   window.scrollTo({ top:0, behavior:"smooth" });
@@ -592,7 +886,7 @@ function next() {
   showStepErrors(step, errs);
   if (errs.length) return;
   saveValues(true);
-  go(step + 1);
+  go(nextActive(step, 1));
 }
 
 // ---------- PDF-Heizkostenabrechnung (jsPDF + Tabellen-Plugin jspdf-autotable) ----------
@@ -613,61 +907,69 @@ function loadPdfLibs() {
   return pdfLibsLoading;
 }
 
-async function exportPdf(unit) {
+async function exportPdf(unitKey, index) {
   say("PDF wird erstellt …");
   try { await loadPdfLibs(); }
   catch { say("PDF-Bibliothek konnte nicht geladen werden – Internetverbindung prüfen."); return; }
   const r = compute(collect());
-  const { doc, missing } = buildPdf(r, unit);
+  const t = computeTenants(r);
+  const sg = t[unitKey][index - 1];
+  const { doc, missing } = buildPdf(r, t, sg);
   const year = parseDate(r.v.periodTo)?.getFullYear() || r.v.period || "";
-  doc.save(`Heizkostenabrechnung_${year ? year + "_" : ""}${unit}.pdf`);
+  const who = sg.n > 1 ? "_" + String(sg.name).trim().replace(/[^0-9A-Za-zÄÖÜäöüß-]+/g, "_") : "";
+  doc.save(`Heizkostenabrechnung_${year ? year + "_" : ""}${sg.u.toUpperCase()}${who}.pdf`);
   say(missing ? `PDF als Entwurf erstellt – ${missing} Angabe(n) fehlen noch (rot markiert).` : "PDF erstellt.");
 }
 
-function buildPdf(r, unit) {
-  const v = r.v, isEg = unit === "EG";
+// Abrechnung für einen Mieter (sg = Mieter-Abschnitt aus computeTenants)
+function buildPdf(r, t, sg) {
+  const v = r.v, isEg = sg.u === "eg", unit = sg.u.toUpperCase(), multi = sg.n > 1;
+  const Cap = isEg ? "Eg" : "Og";
   const pick = (eg, og) => (isEg ? eg : og);
-  const r2 = x => Math.round(x * 100) / 100;
+  const r2 = round2;
   const given = id => $(id).value.trim() !== "";
   // Standardschrift (WinAnsi): Sonderzeichen ersetzen, die sie nicht kennt
   const S = s => String(s ?? "").replace(/₂/g, "2").replace(/−/g, "-").replace(/→/g, "->")
-    .replace(/≥/g, ">=").replace(/≤/g, "<=").replace(/[  ]/g, " ");
+    .replace(/≥/g, ">=").replace(/≤/g, "<=").replace(/\s?‰/g, " Promille").replace(/[\u202f\u00a0]/g, " ");
   // Zurückhaltend wie bei Abrechnungsdienstleistern: Schwarz, Grautöne, Haarlinien.
   // Rot nur für fehlende Angaben.
   const K = { black:0, text:20, grey:95, rule:160, hair:205, band:228, light:243 };
   const RED = [190, 0, 0], PHFILL = [255, 244, 204];
   const PH = { textColor:RED, fillColor:PHFILL, fontStyle:"bold" };
 
-  // --- Werte dieser Wohnung (gerundet, damit die Summen im Dokument aufgehen) ---
+  // --- Werte dieses Mieters (bereits gerundet; Summen gehen auf) ---
   const u = {
-    area: pick(v.areaEg, v.areaOg), heat: pick(v.heatEg, v.heatOg), ww: pick(v.wwEg, v.wwOg),
-    heatBase: r2(pick(r.heatBaseEg, r.heatBaseOg)), heatUse: r2(pick(r.heatUseEg, r.heatUseOg)),
-    wwBase: r2(pick(r.wwBaseEg, r.wwBaseOg)), wwUse: r2(pick(r.wwUseEg, r.wwUseOg)),
-    co2: r2(pick(r.co2Eg, r.co2Og)), prepay: r2(pick(v.gasPrepayEg, v.gasPrepayOg)),
-    ds: pick(r.dsEg, r.dsOg), kwh: pick(r.dEg, r.dOg),
-    prevId: pick("prevEg", "prevOg"), tenantId: pick("tenantEg", "tenantOg"),
+    area: pick(v.areaEg, v.areaOg), heat: sg.heat, ww: sg.ww,
+    heatBase: sg.heatBase, heatUse: sg.heatUse, wwBase: sg.wwBase, wwUse: sg.wwUse,
+    co2: sg.co2, prepay: sg.prepayR, ds: sg.ds, kwh: sg.kwh,
+    gas: sg.gas, total: sg.total, balance: sg.balance,
+    prevId: pick("prevEg", "prevOg"), tenantId: sg.nameId,
     floor: isEg ? "Erdgeschoss" : "Obergeschoss",
   };
-  u.gas = r2(u.heatBase + u.heatUse + u.wwBase + u.wwUse);
-  u.total = r2(u.gas + u.co2);
-  u.balance = r2(u.total - u.prepay);   // > 0 Nachzahlung, < 0 Guthaben
+  // Werte der ganzen Wohnung (für die Aufteilung bei Nutzerwechsel)
+  const flat = {
+    heat: v["heat" + Cap], ww: v["ww" + Cap],
+    heatBase: r2(r["heatBase" + Cap]), heatUse: r2(r["heatUse" + Cap]), wwBase: r2(r["wwBase" + Cap]), wwUse: r2(r["wwUse" + Cap]),
+  };
+  flat.gas = r2(flat.heatBase + flat.heatUse + flat.wwBase + flat.wwUse);
+  const usePeriod = multi ? `${fmtDate(sg.from)} - ${fmtDate(sg.to)}` : "";
+  const dayPct = multi ? ` × ${num(sg.share.day * 100)} % (Tage)` : "";
 
   // OG: Wasser/Abwasser und Allgemeinstrom (über die Zähler des EG vorgelegt) als Teil der Abrechnung
   const og = {
     rows: [
-      ["Frischwasser Warmwasser", `${num(v.wwOg, 3)} m³ × ${num(v.freshPrice, 4)} €/m³`, r2(v.wwOg * v.freshPrice)],
-      ["Frischwasser Nachfüllung Heizkreis", `${num(r.refill, 3)} m³ × ${num(v.freshPrice, 4)} €/m³ × 50 %`, r2(r.refillFresh / 2)],
-      ["Abwasser Warmwasser", `${num(v.wwOg, 3)} m³ × ${num(v.wastePrice, 4)} €/m³`, r2(v.wwOg * v.wastePrice)],
-      ["Abwasser Nachfüllung Heizkreis", `${num(r.refill, 3)} m³ × ${num(v.wastePrice, 4)} €/m³ × 50 %`, r2(r.refillWaste / 2)],
+      ["Frischwasser Warmwasser", `${num(sg.ww, 3)} m³ × ${num(v.freshPrice, 4)} €/m³`, sg.freshWw],
+      ["Frischwasser Nachfüllung Heizkreis", `${num(r.refill, 3)} m³ × ${num(v.freshPrice, 4)} €/m³ × 50 %${dayPct}`, sg.refillFresh],
+      ["Abwasser Warmwasser", `${num(sg.ww, 3)} m³ × ${num(v.wastePrice, 4)} €/m³`, sg.wasteWw],
+      ["Abwasser Nachfüllung Heizkreis", `${num(r.refill, 3)} m³ × ${num(v.wastePrice, 4)} €/m³ × 50 %${dayPct}`, sg.refillWaste],
     ],
     elRows: [
-      ["Heizungsstrom", `${num(r.heatKwh, 1)} kWh × ${num(v.electricityPrice, 4)} €/kWh × ${num(r.dsOg * 100)} % (nach Wärme)`, r2(r.elHeatOg)],
-      ["Beleuchtung", `${num(r.restKwh, 1)} kWh × ${num(v.electricityPrice, 4)} €/kWh × 50 %`, r2(r.elRestCost / 2)],
+      ["Heizungsstrom", `${num(r.heatKwh, 1)} kWh × ${num(v.electricityPrice, 4)} €/kWh × ${num(sg.ds * 100)} % (nach Wärme)`, sg.elHeat],
+      ["Beleuchtung", `${num(r.restKwh, 1)} kWh × ${num(v.electricityPrice, 4)} €/kWh × 50 %${dayPct}`, sg.light],
     ],
+    water: sg.water, el: sg.el, total: sg.util,
   };
-  og.water = r2(og.rows.reduce((a, x) => a + x[2], 0));
-  og.el = r2(og.elRows.reduce((a, x) => a + x[2], 0));
-  og.total = r2(og.water + og.el);
+  const egName = e => (e.n > 1 ? `${e.name} (${fmtDate(e.from)} - ${fmtDate(e.to)})` : "EG");
 
   // --- Platzhalter / fehlende Angaben ---
   const missing = new Set();
@@ -782,6 +1084,7 @@ function buildPdf(r, unit) {
     ["Abrechnungsobjekt", house],
     ["Nutzeinheit", `${unit} / ${u.floor}`],
     ["Abrechnungszeitraum", periodCell],
+    ...(multi ? [["Nutzungszeitraum", usePeriod]] : []),
     ["Wohnfläche", `${num(u.area)} m²`],
     ["Datum", bill],
   ];
@@ -803,7 +1106,7 @@ function buildPdf(r, unit) {
   y += 8;
   const tName = plain(tenant);
   para(isMissing(tenant) ? "Sehr geehrte Damen und Herren," : `Guten Tag ${tName},`, { gap:3 });
-  para(`nachstehend erhalten Sie die Abrechnung der Kosten für Heizung und Warmwasser für den Abrechnungszeitraum ${periodTxt}. Die Kosten wurden nach der Heizkostenverordnung (HeizkostenV) verteilt, die CO2-Kosten nach dem Kohlendioxidkostenaufteilungsgesetz (CO2KostAufG). ${isEg ? "" : "Außerdem enthält sie Ihren Anteil an Wasser/Abwasser und Allgemeinstrom, die über die Zähler des EG laufen. "}Die Einzelheiten der Berechnung entnehmen Sie den folgenden Seiten.`, { gap:5 });
+  para(`nachstehend erhalten Sie die Abrechnung der Kosten für Heizung und Warmwasser ${multi ? `für Ihren Nutzungszeitraum ${usePeriod} innerhalb des Abrechnungszeitraums ${periodTxt}. Wegen des Mieterwechsels wurden die Kosten der Wohnung nach § 9b HeizkostenV auf die Mieter aufgeteilt.` : `für den Abrechnungszeitraum ${periodTxt}.`} Die Kosten wurden nach der Heizkostenverordnung (HeizkostenV) verteilt, die CO2-Kosten nach dem Kohlendioxidkostenaufteilungsgesetz (CO2KostAufG). ${isEg ? "" : "Außerdem enthält sie Ihren Anteil an Wasser/Abwasser und Allgemeinstrom, die über die Zähler des EG laufen. "}Die Einzelheiten der Berechnung entnehmen Sie den folgenden Seiten.`, { gap:5 });
 
   // Ergebnisübersicht
   font(9, "bold", K.black); doc.text("Ihre Abrechnung im Überblick", L, y); y += 2;
@@ -846,7 +1149,10 @@ function buildPdf(r, unit) {
     doc.setDrawColor(K.black); doc.setLineWidth(0.25);
     doc.line(RGT - 35, y - 3, RGT, y - 3); doc.line(RGT - 35, y - 2.4, RGT, y - 2.4);
     y += 3;
-    para(`Diese Kosten hat das EG vorgelegt. Bitte erstatten Sie dem EG ${eur(og.total)} innerhalb von 30 Tagen. Die Berechnung finden Sie in Abschnitt 7.`, { gap:4 });
+    const toEg = sg.refundTo.filter(x => x.amount > 0);
+    para(toEg.length > 1
+      ? `Diese Kosten hat das EG vorgelegt. Bitte erstatten Sie innerhalb von 30 Tagen ${toEg.map(x => `${eur(x.amount)} an ${egName(x.seg)}`).join(" und ")} (nach gemeinsamen Tagen aufgeteilt). Die Berechnung finden Sie in Abschnitt 7.`
+      : `Diese Kosten hat das EG vorgelegt. Bitte erstatten Sie ${toEg.length && toEg[0].seg.n > 1 ? egName(toEg[0].seg) : "dem EG"} ${eur(og.total)} innerhalb von 30 Tagen. Die Berechnung finden Sie in Abschnitt 7.`, { gap:4 });
   }
   para("Die Rechnungen und Ablesebelege können Sie nach vorheriger Terminabsprache einsehen. Einwendungen gegen diese Abrechnung teilen Sie bitte spätestens bis zum Ablauf des zwölften Monats nach Zugang mit (§ 556 Abs. 3 BGB).", { gap:6 });
   para("Mit freundlichen Grüßen", { gap:9 });
@@ -856,7 +1162,7 @@ function buildPdf(r, unit) {
   // ================= Seite 2: Kostenaufstellung =================
   doc.addPage(); y = TOP;
   font(11, "bold", K.black); doc.text("Kostenaufstellung und Verteilung", L, y); y += 3;
-  kv([["Nutzer", tenant], ["Nutzeinheit", `${unit} / ${u.floor}`], ["Abrechnungszeitraum", periodCell]], 40);
+  kv([["Nutzer", tenant], ["Nutzeinheit", `${unit} / ${u.floor}`], ["Abrechnungszeitraum", periodCell], ...(multi ? [["Nutzungszeitraum", usePeriod]] : [])], 40);
 
   const co2Given = v.co2Cost > 0 && v.co2Kg > 0;
   if (!co2Given) missing.add("CO2-Kosten und CO2-Ausstoß laut Gasrechnung");
@@ -893,18 +1199,38 @@ function buildPdf(r, unit) {
   const up = (pool, units) => (units > 0 ? N(pool / units, 6) : "-");
   table({
     styles:{ font:"helvetica", fontSize:7.8, cellPadding:{ top:1.25, bottom:1.25, left:1.3, right:1.3 }, textColor:K.text, lineWidth:0 },
-    head:[["Kostenart", "Gesamtkosten EUR", "Schlüssel", "Gesamteinheiten", "EUR je Einheit", "Ihre Einheiten", "Ihr Anteil EUR"]
+    head:[["Kostenart", "Gesamtkosten EUR", "Schlüssel", "Gesamteinheiten", "EUR je Einheit", multi ? "Einheiten Wohnung" : "Ihre Einheiten", multi ? "Anteil Wohnung EUR" : "Ihr Anteil EUR"]
       .map((h, i) => ({ content:h, styles:{ halign:i === 0 || i === 2 ? "left" : "right" } }))],
     columnStyles:{ 1:{ halign:"right" }, 3:{ halign:"right" }, 4:{ halign:"right" }, 5:{ halign:"right" }, 6:{ halign:"right" } },
     totals:[4],
     body:[
-      ["Heizung Grundkosten 30 %", N(r.heatBasePool), "m² Wohnfläche", N(r.totalArea), up(r.heatBasePool, r.totalArea), N(u.area), N(u.heatBase)],
-      ["Heizung Verbrauchskosten 70 %", N(r.heatUsePool), "kWh Wärme", N(r.heatTotal, 0), up(r.heatUsePool, r.heatTotal), N(u.heat, 0), N(u.heatUse)],
-      ["Warmwasser Grundkosten 30 %", N(r.wwBasePool), "m² Wohnfläche", N(r.totalArea), up(r.wwBasePool, r.totalArea), N(u.area), N(u.wwBase)],
-      ["Warmwasser Verbrauchskosten 70 %", N(r.wwUsePool), "m³ Warmwasser", N(r.wwM3, 3), up(r.wwUsePool, r.wwM3), N(u.ww, 3), N(u.wwUse)],
-      [{ content:"Ihre Kosten für Heizung und Warmwasser", colSpan:6, styles:{ fontStyle:"bold" } }, B(num(u.gas), { halign:"right" })],
+      ["Heizung Grundkosten 30 %", N(r.heatBasePool), "m² Wohnfläche", N(r.totalArea), up(r.heatBasePool, r.totalArea), N(u.area), N(flat.heatBase)],
+      ["Heizung Verbrauchskosten 70 %", N(r.heatUsePool), "kWh Wärme", N(r.heatTotal, 0), up(r.heatUsePool, r.heatTotal), N(flat.heat, 0), N(flat.heatUse)],
+      ["Warmwasser Grundkosten 30 %", N(r.wwBasePool), "m² Wohnfläche", N(r.totalArea), up(r.wwBasePool, r.totalArea), N(u.area), N(flat.wwBase)],
+      ["Warmwasser Verbrauchskosten 70 %", N(r.wwUsePool), "m³ Warmwasser", N(r.wwM3, 3), up(r.wwUsePool, r.wwM3), N(flat.ww, 3), N(flat.wwUse)],
+      [{ content:multi ? `Kosten der Wohnung ${unit} für Heizung und Warmwasser` : "Ihre Kosten für Heizung und Warmwasser", colSpan:6, styles:{ fontStyle:"bold" } }, B(num(flat.gas), { halign:"right" })],
     ],
   });
+  if (multi) {
+    para("Formel: Gesamtkosten × Anteil % ÷ Gesamteinheiten = EUR je Einheit; EUR je Einheit × Einheiten = Anteil.", { size:7.3, gray:K.grey });
+    band("3a  Aufteilung bei Nutzerwechsel (§ 9b HeizkostenV)", 62);
+    para("Die Verbrauchskosten werden nach der Zwischenablesung am Tag des Wechsels verteilt, die Grundkosten der Heizung nach Gradtagszahlen und die Grundkosten des Warmwassers nach Tagen.", { size:8, gray:K.grey, gap:1 });
+    table({
+      styles:{ font:"helvetica", fontSize:7.8, cellPadding:{ top:1.25, bottom:1.25, left:1.3, right:1.3 }, textColor:K.text, lineWidth:0 },
+      head:[["Kostenart", "Kosten Wohnung EUR", "Aufteilung nach", "Wohnung gesamt", "Ihr Zeitraum", "Ihr Anteil EUR"]
+        .map((h, i) => ({ content:h, styles:{ halign:i === 0 || i === 2 ? "left" : "right" } }))],
+      columnStyles:{ 1:{ halign:"right" }, 3:{ halign:"right" }, 4:{ halign:"right" }, 5:{ halign:"right" } },
+      totals:[4],
+      body:[
+        ["Heizung Grundkosten", N(flat.heatBase), "Gradtagszahlen", S(`${num(t.periodGt, 1)} ‰`), S(`${num(sg.gtVal, 1)} ‰`), N(u.heatBase)],
+        ["Heizung Verbrauchskosten", N(flat.heatUse), "Zwischenablesung", S(`${num(flat.heat, 0)} kWh`), S(`${num(u.heat, 0)} kWh`), N(u.heatUse)],
+        ["Warmwasser Grundkosten", N(flat.wwBase), "Tage", S(`${t.periodDays} Tage`), S(`${sg.days} Tage`), N(u.wwBase)],
+        ["Warmwasser Verbrauchskosten", N(flat.wwUse), "Zwischenablesung", S(`${num(flat.ww, 3)} m³`), S(`${num(u.ww, 3)} m³`), N(u.wwUse)],
+        [{ content:"Ihre Kosten für Heizung und Warmwasser", colSpan:5, styles:{ fontStyle:"bold" } }, B(num(u.gas), { halign:"right" })],
+      ],
+    });
+    para(`Gradtagszahlen je Monat (Jahr = 1000 Promille): Jan 170, Feb 150, Mär 130, Apr 80, Mai 40, Jun-Aug zusammen 40, Sep 30, Okt 80, Nov 120, Dez 160; angebrochene Monate tageweise. Ihr Nutzungszeitraum ${usePeriod}.`, { size:7.3, gray:K.grey });
+  }
   para("Formel: Gesamtkosten × Anteil % ÷ Gesamteinheiten = EUR je Einheit; EUR je Einheit × Ihre Einheiten = Ihr Anteil. Verbrauchswerte = Endstand abzüglich Anfangsstand im Abrechnungszeitraum.", { size:7.3, gray:K.grey });
 
   // ================= Seite 3: CO2 und Verbrauchsinformationen =================
@@ -932,11 +1258,12 @@ function buildPdf(r, unit) {
     head:[["", { content:"Wert", styles:{ halign:"right" } }]],
     columnStyles:{ 1:{ halign:"right", cellWidth:45 } },
     body:[
-      ["Ihr Wärmeverbrauch Heizung und Warmwasser im Abrechnungszeitraum", S(`${num(u.kwh, 0)} kWh`)],
+      [`Ihr Wärmeverbrauch Heizung und Warmwasser im ${multi ? "Nutzungszeitraum" : "Abrechnungszeitraum"}`, S(`${num(u.kwh, 0)} kWh`)],
       ["Ihr Wärmeverbrauch je m² Wohnfläche", S(`${num(share(u.kwh, u.area), 1)} kWh/m²`)],
-      ["Ihr Wärmeverbrauch im Vorjahreszeitraum", (c => isMissing(c) ? { ...c, styles:{ ...PH, halign:"right" } } : c)(numCell(u.prevId, x => `${num(x, 0)} kWh`))],
-      ["Veränderung gegenüber dem Vorjahr", prevGiven && prev > 0 ? S(`${u.kwh >= prev ? "+" : ""}${num((u.kwh / prev - 1) * 100, 1)} %`) : "-"],
-      ["Durchschnittsverbrauch aller Nutzer im Gebäude je m²", S(`${num(share(r.dEg + r.dOg, r.totalArea), 1)} kWh/m²`)],
+      ["Ihr Wärmeverbrauch im Vorjahreszeitraum", multi ? "entfällt (Nutzerwechsel)" : (c => isMissing(c) ? { ...c, styles:{ ...PH, halign:"right" } } : c)(numCell(u.prevId, x => `${num(x, 0)} kWh`))],
+      ["Veränderung gegenüber dem Vorjahr", !multi && prevGiven && prev > 0 ? S(`${u.kwh >= prev ? "+" : ""}${num((u.kwh / prev - 1) * 100, 1)} %`) : "-"],
+      [multi ? "Durchschnitt aller Nutzer im Gebäude je m² (auf Ihren Zeitraum umgerechnet nach Gradtagszahlen)" : "Durchschnittsverbrauch aller Nutzer im Gebäude je m²",
+        S(`${num(share(r.dEg + r.dOg, r.totalArea) * (multi ? sg.share.gt : 1), 1)} kWh/m²`)],
       ["Eingesetzter Energieträger / Brennstoffmix", "Erdgas 100 %"],
       ["Treibhausgasemissionen Ihrer Nutzeinheit (anteilig)", co2Given ? S(`${num(v.co2Kg * u.ds, 0)} kg CO2`) : phR("CO2-Ausstoß")],
     ],
@@ -963,17 +1290,20 @@ function buildPdf(r, unit) {
 
   if (isEg) {
     band("Anlage  Wasser/Abwasser und Allgemeinstrom (nicht Teil der Heizkostenabrechnung)", 62);
-    para("Diese Kosten laufen über die Zähler des EG. Das EG legt sie vor, das OG erstattet seinen Anteil.", { size:8, gray:K.grey, gap:1 });
+    para(`Diese Kosten laufen über die Zähler des EG. Das EG legt sie vor, das OG erstattet seinen Anteil.${multi ? " Ihr Anteil und die Erstattung beziehen sich auf Ihren Nutzungszeitraum." : ""}`, { size:8, gray:K.grey, gap:1 });
+    const from = sg.refundFrom.filter(x => x.amount > 0);
+    const refundSum = r2(from.reduce((a, x) => a + x.amount, 0));
     table({
-      head:[["Position", { content:"EG EUR", styles:{ halign:"right" } }, { content:"OG EUR", styles:{ halign:"right" } }]],
-      columnStyles:{ 1:{ halign:"right", cellWidth:30 }, 2:{ halign:"right", cellWidth:30 } },
-      totals:[3, 4],
+      head:[["Position", { content:"EUR", styles:{ halign:"right" } }]],
+      columnStyles:{ 1:{ halign:"right", cellWidth:30 } },
+      totals:[3, 4 + from.length],
       body:[
-        ["Wasser/Abwasser", N(r.waterEg), N(r.waterOg)],
-        [S(`Heizungsstrom (${num(r.heatKwh, 1)} kWh, nach Wärme)`), N(r.elHeatEg), N(r.elHeatOg)],
-        [S(`Beleuchtung (${num(r.restKwh, 1)} kWh, je 50 %)`), N(r.elRestCost / 2), N(r.elRestCost / 2)],
-        [B("Summe"), B(num(r.waterEg + r.elEg)), B(num(r.waterOg + r.elOg))],
-        [B("Erstattung OG an EG"), "", B(num(r.ogToEg))],
+        ["Ihr Anteil Wasser/Abwasser", N(sg.water)],
+        [S(`Ihr Anteil Heizungsstrom (${num(r.heatKwh, 1)} kWh × ${num(sg.ds * 100)} % nach Wärme)`), N(sg.elHeat)],
+        [S(`Ihr Anteil Beleuchtung (${num(r.restKwh, 1)} kWh × 50 %${dayPct})`), N(sg.light)],
+        [B("Ihr Anteil gesamt"), B(num(sg.util))],
+        ...from.map(x => [S(`Erstattung vom OG${x.seg.n > 1 ? ` - ${x.seg.name} (${fmtDate(x.seg.from)} - ${fmtDate(x.seg.to)})` : ""}`), N(x.amount)]),
+        [B("Erstattung vom OG gesamt"), B(num(refundSum))],
       ],
     });
   } else {
@@ -1054,10 +1384,17 @@ function loadValues() {
 
 document.querySelectorAll("#stepper li").forEach(li => li.addEventListener("click", () => {
   const i = +li.dataset.i;
-  if (i < step) go(i);
+  if (i < step && isActive(i)) go(i);
 }));
 inputIds.forEach(id => $(id).addEventListener("keydown", e => { if (e.key === "Enter" && step < RESULT_STEP) next(); }));
-inputIds.forEach(id => $(id).addEventListener("input", () => { markPlaceholder(id); revalidateLive(); }));
+inputIds.forEach(id => $(id).addEventListener("input", () => { markPlaceholder(id); applyVisibility(); revalidateLive(); }));
+// Radio-Buttons schreiben in das versteckte Feld
+allFields.filter(f => f.options).forEach(f => {
+  document.querySelectorAll(`input[name="${f.id}-opt"]`).forEach(rb => rb.addEventListener("change", () => {
+    $(f.id).value = rb.value;
+    $(f.id).dispatchEvent(new Event("input"));
+  }));
+});
 // "change" feuert auch nach formatEuro – dann ebenfalls neu prüfen
 inputIds.forEach(id => $(id).addEventListener("change", revalidateLive));
 ["electricityTotal", "heatingElectricity", "lightShare"].forEach(id => $(id).addEventListener("input", renderPowerCheck));
@@ -1072,6 +1409,7 @@ euroIds.forEach(id => $(id).addEventListener("change", () => formatEuro(id)));
 loadValues();
 euroIds.forEach(formatEuro);
 textIds.forEach(markPlaceholder);
+syncRadios();
 renderPowerCheck();
 go(0);
 </script>
