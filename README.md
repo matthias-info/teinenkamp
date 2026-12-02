@@ -40,3 +40,15 @@ assets/
 Die JavaScript-Dateien sind ES-Module. Sie laufen nur über einen Webserver (GitHub Pages oder lokal z. B. `python3 -m http.server`), nicht per Doppelklick als `file://`.
 
 Die Berechnung ersetzt keine Rechts- oder Steuerberatung.
+
+## Cache-Busting / Versionen
+
+`rechner.html` lädt beim Start immer frisch `version.json` (ohne Cache) und hängt deren Versionsnummer an das Stylesheet und an alle Module (über eine Import-Map). Dadurch wird nach jedem Release sofort die neue Version geladen, auch wenn GitHub Pages Dateien bis zu 10 Minuten zwischenspeichert. Die Nummer steht unten im Hinweistext.
+
+`tools/release.py` erzeugt `version.json` aus dem Inhalt von `rechner.html` und `assets/`. Die Version ändert sich nur bei echten Änderungen. Zum automatischen Aufruf bei jedem Commit:
+
+```sh
+cp tools/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit
+```
+
+Wird eine Datei in `assets/` hinzugefügt oder geändert, vor dem Push `python3 tools/release.py` ausführen (der Hook macht das automatisch).

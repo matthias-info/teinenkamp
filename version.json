@@ -1,0 +1,26 @@
+{
+  "version": "2026.12.02.2134-7dd08e09",
+  "hash": "7dd08e09",
+  "files": [
+    "assets/js/lib/dates.js",
+    "assets/js/lib/format.js",
+    "assets/js/lib/numbers.js",
+    "assets/js/main.js",
+    "assets/js/model/building.js",
+    "assets/js/model/steps.js",
+    "assets/js/model/tenancy.js",
+    "assets/js/model/units.js",
+    "assets/js/model/validate.js",
+    "assets/js/pdf/export.js",
+    "assets/js/pdf/loader.js",
+    "assets/js/pdf/statement.js",
+    "assets/js/pdf/writer.js",
+    "assets/js/ui/date-input.js",
+    "assets/js/ui/dom.js",
+    "assets/js/ui/form.js",
+    "assets/js/ui/power-check.js",
+    "assets/js/ui/results.js",
+    "assets/js/ui/storage.js",
+    "assets/js/ui/wizard.js"
+  ]
+}
