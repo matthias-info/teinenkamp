@@ -204,13 +204,16 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .brand p, .side-foot { display:none; }
   .brand h1 { font-size:15px; }
   .brand-icon { width:32px; height:32px; }
-  .stepper { flex-direction:row; gap:6px; margin:14px -4px 0; padding:0 4px 4px; overflow-x:auto; }
-  .stepper li { flex:none; min-height:0; gap:8px; padding:4px 8px 4px 4px; font-size:0; }
-  .stepper li::before { position:static; margin:0; flex:none; }
-  .stepper li::after { display:none; }
-  .stepper li.current { font-size:13px; }
-  .stepper li.done, .stepper li.finished { gap:0; padding-right:4px; }
+  /* Phones: the step list becomes a slim segmented progress bar (one segment per step) */
+  .brand { align-items:center; }
+  .stepper { flex-direction:row; gap:6px; margin:6px 0 0; padding:0; }
+  .stepper li, .stepper li.current, .stepper li.reached:hover, .stepper li.done:hover { display:block; flex:1 1 0; min-height:0; height:26px; padding:0; background:none; font-size:0; border-radius:0; }
+  .stepper li::before, .stepper li.done::before, .stepper li.finished::before, .stepper li.reached::before, .stepper li.current::before {
+    content:""; left:0; right:0; top:10px; width:auto; height:6px; margin:0; border:0; border-radius:3px; background:rgba(255,255,255,.28); }
+  .stepper li.done::before, .stepper li.finished::before { background:#3f9d86; }
+  .stepper li.reached::before { background:rgba(255,255,255,.65); }
   .stepper li.current::before { background:#fff; }
+  .stepper li::after { display:none; }
   main { padding:20px calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left)); }
   .step { padding:22px 18px 26px; }
   .step h2, #results h2 { font-size:22px; }
