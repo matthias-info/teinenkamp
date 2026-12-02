@@ -45,7 +45,7 @@ const sectionHtml = (section, stepIndex, sectionIndex) => `
       <fieldset data-set="${stepIndex}-${sectionIndex}">
         <legend>${section.legend}</legend>
         ${section.note ? `<p class="note">${section.note}</p>` : ""}
-        <div class="pair">${section.fields.map(fieldHtml).join("")}</div>
+        <div class="pair" data-count="${section.fields.length}">${section.fields.map(fieldHtml).join("")}</div>
         ${section.hasPowerCheck ? '<div class="calc" id="elCheck" aria-live="polite"></div>' : ""}
         ${section.infoId ? `<p class="note tenant-info" id="${section.infoId}" aria-live="polite"></p>` : ""}
       </fieldset>`;

@@ -98,6 +98,7 @@ function renderNav(n, values) {
     + `<div class="extra"><button class="link" id="reset">Neu beginnen</button><button class="link" id="clear">Gespeicherte Werte löschen</button></div>`;
   const nextButton = `<button class="primary" id="next">${nextActiveStep(n, 1) >= RESULT_STEP ? "Ergebnis berechnen" : "Weiter →"}</button>`;
 
+  $("nav").classList.toggle("is-result", isResult);   // result page: bar scrolls with the content
   $("nav").innerHTML = `
     ${n > 0 ? '<button id="back">← Zurück</button>' : ""}
     <span class="spacer"></span>
