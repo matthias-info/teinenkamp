@@ -652,6 +652,23 @@ function buildPdf(r, unit) {
   u.total = r2(u.gas + u.co2);
   u.balance = r2(u.total - u.prepay);   // > 0 Nachzahlung, < 0 Guthaben
 
+  // OG: Wasser/Abwasser und Allgemeinstrom (über die Zähler des EG vorgelegt) als Teil der Abrechnung
+  const og = {
+    rows: [
+      ["Frischwasser Warmwasser", `${num(v.wwOg, 3)} m³ × ${num(v.freshPrice, 4)} €/m³`, r2(v.wwOg * v.freshPrice)],
+      ["Frischwasser Nachfüllung Heizkreis", `${num(r.refill, 3)} m³ × ${num(v.freshPrice, 4)} €/m³ × 50 %`, r2(r.refillFresh / 2)],
+      ["Abwasser Warmwasser", `${num(v.wwOg, 3)} m³ × ${num(v.wastePrice, 4)} €/m³`, r2(v.wwOg * v.wastePrice)],
+      ["Abwasser Nachfüllung Heizkreis", `${num(r.refill, 3)} m³ × ${num(v.wastePrice, 4)} €/m³ × 50 %`, r2(r.refillWaste / 2)],
+    ],
+    elRows: [
+      ["Heizungsstrom", `${num(r.heatKwh, 1)} kWh × ${num(v.electricityPrice, 4)} €/kWh × ${num(r.dsOg * 100)} % (nach Wärme)`, r2(r.elHeatOg)],
+      ["Beleuchtung", `${num(r.restKwh, 1)} kWh × ${num(v.electricityPrice, 4)} €/kWh × 50 %`, r2(r.elRestCost / 2)],
+    ],
+  };
+  og.water = r2(og.rows.reduce((a, x) => a + x[2], 0));
+  og.el = r2(og.elRows.reduce((a, x) => a + x[2], 0));
+  og.total = r2(og.water + og.el);
+
   // --- Platzhalter / fehlende Angaben ---
   const missing = new Set();
   const txt = (id, label = labelOf[id]) => {
@@ -786,7 +803,7 @@ function buildPdf(r, unit) {
   y += 8;
   const tName = plain(tenant);
   para(isMissing(tenant) ? "Sehr geehrte Damen und Herren," : `Guten Tag ${tName},`, { gap:3 });
-  para(`nachstehend erhalten Sie die Abrechnung der Kosten für Heizung und Warmwasser für den Abrechnungszeitraum ${periodTxt}. Die Kosten wurden nach der Heizkostenverordnung (HeizkostenV) verteilt, die CO2-Kosten nach dem Kohlendioxidkostenaufteilungsgesetz (CO2KostAufG). Die Einzelheiten der Berechnung entnehmen Sie den folgenden Seiten.`, { gap:5 });
+  para(`nachstehend erhalten Sie die Abrechnung der Kosten für Heizung und Warmwasser für den Abrechnungszeitraum ${periodTxt}. Die Kosten wurden nach der Heizkostenverordnung (HeizkostenV) verteilt, die CO2-Kosten nach dem Kohlendioxidkostenaufteilungsgesetz (CO2KostAufG). ${isEg ? "" : "Außerdem enthält sie Ihren Anteil an Wasser/Abwasser und Allgemeinstrom, die über die Zähler des EG laufen. "}Die Einzelheiten der Berechnung entnehmen Sie den folgenden Seiten.`, { gap:5 });
 
   // Ergebnisübersicht
   font(9, "bold", K.black); doc.text("Ihre Abrechnung im Überblick", L, y); y += 2;
@@ -813,10 +830,28 @@ function buildPdf(r, unit) {
   } else if (u.balance < 0) {
     para(`Das Guthaben von ${eur(-u.balance)} wird Ihnen innerhalb von 30 Tagen nach Zugang dieser Abrechnung erstattet.`, { gap:4 });
   } else y += 2;
+
+  if (!isEg) {
+    font(9, "bold", K.black); doc.text("Wasser/Abwasser und Allgemeinstrom", L, y); y += 2;
+    table({
+      head:[["", { content:"EUR", styles:{ halign:"right" } }]],
+      columnStyles:{ 1:{ halign:"right", cellWidth:35 } },
+      totals:[2],
+      body:[
+        ["Ihr Anteil Wasser/Abwasser", N(og.water)],
+        ["Ihr Anteil Allgemeinstrom (Heizungsstrom und Beleuchtung)", N(og.el)],
+        [B("Erstattung an das EG", { fontSize:9.5 }), B(num(og.total), { fontSize:9.5 })],
+      ],
+    });
+    doc.setDrawColor(K.black); doc.setLineWidth(0.25);
+    doc.line(RGT - 35, y - 3, RGT, y - 3); doc.line(RGT - 35, y - 2.4, RGT, y - 2.4);
+    y += 3;
+    para(`Diese Kosten hat das EG vorgelegt. Bitte erstatten Sie dem EG ${eur(og.total)} innerhalb von 30 Tagen. Die Berechnung finden Sie in Abschnitt 7.`, { gap:4 });
+  }
   para("Die Rechnungen und Ablesebelege können Sie nach vorheriger Terminabsprache einsehen. Einwendungen gegen diese Abrechnung teilen Sie bitte spätestens bis zum Ablauf des zwölften Monats nach Zugang mit (§ 556 Abs. 3 BGB).", { gap:6 });
   para("Mit freundlichen Grüßen", { gap:9 });
   y -= 2; put(lName, L, 9, "normal", "left", K.black); y += 6;
-  para("Anlagen: Kostenaufstellung und Verteilung, CO2-Kostenaufteilung, Verbrauchsinformationen", { size:7.5, gray:K.grey });
+  para(`Anlagen: Kostenaufstellung und Verteilung, CO2-Kostenaufteilung, Verbrauchsinformationen${isEg ? "" : ", Wasser/Abwasser und Allgemeinstrom"}`, { size:7.5, gray:K.grey });
 
   // ================= Seite 2: Kostenaufstellung =================
   doc.addPage(); y = TOP;
@@ -926,20 +961,38 @@ function buildPdf(r, unit) {
     ["Streitbeilegung", "Universalschlichtungsstelle des Bundes, Zentrum für Schlichtung e. V., Straßburger Straße 8, 77694 Kehl am Rhein, www.verbraucher-schlichter.de"],
   ], 40);
 
-  band("Anlage  Wasser/Abwasser und Allgemeinstrom (nicht Teil der Heizkostenabrechnung)", 62);
-  para("Diese Kosten laufen über die Zähler des EG. Das EG legt sie vor, das OG erstattet seinen Anteil.", { size:8, gray:K.grey, gap:1 });
-  table({
-    head:[["Position", { content:"EG EUR", styles:{ halign:"right" } }, { content:"OG EUR", styles:{ halign:"right" } }]],
-    columnStyles:{ 1:{ halign:"right", cellWidth:30 }, 2:{ halign:"right", cellWidth:30 } },
-    totals:[3, 4],
-    body:[
-      ["Wasser/Abwasser", N(r.waterEg), N(r.waterOg)],
-      [S(`Heizungsstrom (${num(r.heatKwh, 1)} kWh, nach Wärme)`), N(r.elHeatEg), N(r.elHeatOg)],
-      [S(`Beleuchtung (${num(r.restKwh, 1)} kWh, je 50 %)`), N(r.elRestCost / 2), N(r.elRestCost / 2)],
-      [B("Summe"), B(num(r.waterEg + r.elEg)), B(num(r.waterOg + r.elOg))],
-      [B("Erstattung OG an EG"), "", B(num(r.ogToEg))],
-    ],
-  });
+  if (isEg) {
+    band("Anlage  Wasser/Abwasser und Allgemeinstrom (nicht Teil der Heizkostenabrechnung)", 62);
+    para("Diese Kosten laufen über die Zähler des EG. Das EG legt sie vor, das OG erstattet seinen Anteil.", { size:8, gray:K.grey, gap:1 });
+    table({
+      head:[["Position", { content:"EG EUR", styles:{ halign:"right" } }, { content:"OG EUR", styles:{ halign:"right" } }]],
+      columnStyles:{ 1:{ halign:"right", cellWidth:30 }, 2:{ halign:"right", cellWidth:30 } },
+      totals:[3, 4],
+      body:[
+        ["Wasser/Abwasser", N(r.waterEg), N(r.waterOg)],
+        [S(`Heizungsstrom (${num(r.heatKwh, 1)} kWh, nach Wärme)`), N(r.elHeatEg), N(r.elHeatOg)],
+        [S(`Beleuchtung (${num(r.restKwh, 1)} kWh, je 50 %)`), N(r.elRestCost / 2), N(r.elRestCost / 2)],
+        [B("Summe"), B(num(r.waterEg + r.elEg)), B(num(r.waterOg + r.elOg))],
+        [B("Erstattung OG an EG"), "", B(num(r.ogToEg))],
+      ],
+    });
+  } else {
+    band("7  Wasser/Abwasser und Allgemeinstrom (Erstattung an das EG)", 80);
+    para("Kaltwasser für Heizung und Warmwasser sowie der Allgemeinstrom laufen über die Zähler des EG. Warmwasser wird nach Verbrauch geteilt, das Nachfüllen des Heizkreises je zur Hälfte. Der Heizungsstrom wird nach Wärmeverbrauch verteilt, die Beleuchtung je zur Hälfte.", { size:8, gray:K.grey, gap:1 });
+    table({
+      head:[["Position", "Berechnung", { content:"EUR", styles:{ halign:"right" } }]],
+      columnStyles:{ 0:{ cellWidth:52 }, 2:{ halign:"right", cellWidth:28 } },
+      totals:[4, 7, 8],
+      body:[
+        ...og.rows.map(([a, c, x]) => [S(a), S(c), N(x)]),
+        [B("Summe Wasser/Abwasser"), "", B(num(og.water))],
+        ...og.elRows.map(([a, c, x]) => [S(a), S(c), N(x)]),
+        [B("Summe Allgemeinstrom"), "", B(num(og.el))],
+        [B("Erstattung an das EG"), "", B(num(og.total))],
+      ],
+    });
+    kv([["Grundlage", S(`Zwischenzähler Kaltwasser ${num(v.feedWater, 3)} m³, davon Warmwasser EG/OG ${num(r.wwM3, 3)} m³ und Nachfüllung ${num(r.refill, 3)} m³; Allgemeinstromzähler ${num(v.electricityTotal, 1)} kWh, davon Heizung ${num(r.heatKwh, 1)} kWh`)]], 30);
+  }
 
   // ================= Entwurfs-Hinweis, Falzmarken, Fußzeile =================
   const pages = doc.getNumberOfPages();
