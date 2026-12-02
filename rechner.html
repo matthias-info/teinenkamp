@@ -632,11 +632,13 @@ function buildPdf(r, unit) {
   // Standardschrift (WinAnsi): Sonderzeichen ersetzen, die sie nicht kennt
   const S = s => String(s ?? "").replace(/₂/g, "2").replace(/−/g, "-").replace(/→/g, "->")
     .replace(/≥/g, ">=").replace(/≤/g, "<=").replace(/[  ]/g, " ");
-  const COL = { ink:[31,42,39], muted:[92,104,98], line:[211,219,213], head:[232,240,234], total:[242,247,243],
-    red:[158,47,47], ph:[255,236,160], green:[29,107,58] };
-  const PH = { textColor:COL.red, fillColor:COL.ph, fontStyle:"bold" };
+  // Zurückhaltend wie bei Abrechnungsdienstleistern: Schwarz, Grautöne, Haarlinien.
+  // Rot nur für fehlende Angaben.
+  const K = { black:0, text:20, grey:95, rule:160, hair:205, band:228, light:243 };
+  const RED = [190, 0, 0], PHFILL = [255, 244, 204];
+  const PH = { textColor:RED, fillColor:PHFILL, fontStyle:"bold" };
 
-  // --- Werte dieser Wohnung (gerundet, damit die Summen im PDF aufgehen) ---
+  // --- Werte dieser Wohnung (gerundet, damit die Summen im Dokument aufgehen) ---
   const u = {
     area: pick(v.areaEg, v.areaOg), heat: pick(v.heatEg, v.heatOg), ww: pick(v.wwEg, v.wwOg),
     heatBase: r2(pick(r.heatBaseEg, r.heatBaseOg)), heatUse: r2(pick(r.heatUseEg, r.heatUseOg)),
@@ -650,269 +652,331 @@ function buildPdf(r, unit) {
   u.total = r2(u.gas + u.co2);
   u.balance = r2(u.total - u.prepay);   // > 0 Nachzahlung, < 0 Guthaben
 
-  // --- Platzhalter / fehlende Angaben sammeln ---
+  // --- Platzhalter / fehlende Angaben ---
   const missing = new Set();
-  const txt = (id, label = labelOf[id]) => {            // Textfeld -> Zelle
+  const txt = (id, label = labelOf[id]) => {
     const s = String(v[id] ?? "").trim();
     if (!s || isPlaceholder(s)) { missing.add(label); return { content:S(s || `[${label}]`), styles:PH }; }
     return S(s);
   };
-  const numCell = (id, fmt, label = labelOf[id]) => {   // Zahlfeld -> Zelle
+  const numCell = (id, fmt, label = labelOf[id]) => {
     if (!given(id)) { missing.add(label); return { content:`[${label}]`, styles:PH }; }
     return S(fmt(v[id]));
   };
   const plain = c => (typeof c === "object" ? c.content : c);
-  const isMissing = c => typeof c === "object";
-  const right = c => (typeof c === "object" ? { ...c, styles:{ ...c.styles, halign:"right" } } : { content:c, styles:{ halign:"right" } });
+  const isMissing = c => typeof c === "object" && c.styles === PH;
+
+  const N = (x, d = 2) => S(num(x, d));          // Zahl ohne Währung (Spalte "EUR")
+  const B = (content, extra = {}) => ({ content:S(content), styles:{ fontStyle:"bold", ...extra } });
 
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit:"mm", format:"a4", compress:true });
-  const M = 18, W = 210 - 2 * M, BOTTOM = 278;
-  let y = M;
+  const L = 22, RGT = 190, W = RGT - L, TOP = 40, BOTTOM = 272;
+  let y = TOP;
 
-  const font = (size, style = "normal", color = COL.ink) => { doc.setFont("helvetica", style); doc.setFontSize(size); doc.setTextColor(...color); };
-  const ensure = h => { if (y + h > BOTTOM) { doc.addPage(); y = M; } };
-  const para = (text, { size = 9, style = "normal", color = COL.ink, gap = 1.5, x = M, width = W } = {}) => {
-    font(size, style, color);
+  const font = (size, style = "normal", gray = K.text) => {
+    doc.setFont("helvetica", style); doc.setFontSize(size);
+    Array.isArray(gray) ? doc.setTextColor(...gray) : doc.setTextColor(gray);
+  };
+  const ensure = h => { if (y + h > BOTTOM) { doc.addPage(); y = TOP; } };
+  const para = (text, { size = 9, style = "normal", gray = K.text, gap = 1.6, x = L, width = W } = {}) => {
+    font(size, style, gray);
     const lines = doc.splitTextToSize(S(text), width);
-    const h = lines.length * size * 0.42;
+    const h = lines.length * size * 0.43;
     ensure(h + gap);
     doc.text(lines, x, y);
     y += h + gap;
   };
-  // eine Zeile, Platzhalter-Zellen gelb/rot hinterlegt
-  const lineCell = (c, x, size, style, align = "left") => {
+  // Einzelner Text, Platzhalter rot und hinterlegt
+  const put = (c, x, size, style = "normal", align = "left", gray = K.text) => {
     const s = plain(c);
-    font(size, style, isMissing(c) ? COL.red : COL.ink);
     if (isMissing(c)) {
+      font(size, "bold", RED);
       const w = doc.getTextWidth(s);
-      doc.setFillColor(...COL.ph);
-      doc.rect((align === "right" ? x - w : x) - 0.6, y - size * 0.36, w + 1.2, size * 0.47, "F");
-    }
+      doc.setFillColor(...PHFILL);
+      doc.rect((align === "right" ? x - w : x) - 0.5, y - size * 0.34, w + 1, size * 0.45, "F");
+    } else font(size, style, gray);
     doc.text(s, x, y, { align });
   };
-  const h2 = text => { ensure(16); y += 2; para(text, { size:10.5, style:"bold", gap:2 }); };
-  const table = opts => {
-    doc.autoTable({
-      startY: y, margin:{ left:M, right:M, bottom:297 - BOTTOM },
-      theme:"grid",
-      styles:{ font:"helvetica", fontSize:8.5, cellPadding:1.6, lineColor:COL.line, lineWidth:0.1, textColor:COL.ink },
-      headStyles:{ fillColor:COL.head, textColor:COL.muted, fontStyle:"bold" },
-      ...opts,
-    });
-    y = doc.lastAutoTable.finalY + 4;
+  // Grauer Abschnittsbalken wie bei ista/Techem
+  const band = title => {
+    ensure(18); y += 3;
+    doc.setFillColor(K.band); doc.rect(L, y - 4.2, W, 6, "F");
+    font(9, "bold", K.black); doc.text(S(title), L + 2, y);
+    y += 5;
   };
-  const E = x => S(eur(x));
-  const bold = (content, extra = {}) => ({ content:S(content), styles:{ fontStyle:"bold", ...extra } });
+  // Tabelle: weiß, Haarlinien, fette Linie über Summenzeilen
+  const table = ({ totals = [], lines = true, ...opts }) => {
+    doc.autoTable({
+      startY:y, margin:{ left:L, right:210 - RGT, top:TOP, bottom:297 - BOTTOM },
+      theme:"plain",
+      styles:{ font:"helvetica", fontSize:8.3, cellPadding:{ top:1.25, bottom:1.25, left:1.6, right:1.6 }, textColor:K.text, lineWidth:0 },
+      headStyles:{ fontStyle:"bold", textColor:K.black, fontSize:7.8 },
+      ...opts,
+      didDrawCell:d => {
+        if (!lines) return;
+        const { x, y:cy, width, height } = d.cell;
+        if (d.section === "head") { doc.setDrawColor(K.black); doc.setLineWidth(0.3); doc.line(x, cy + height, x + width, cy + height); }
+        if (d.section === "body") {
+          const isTotal = totals.includes(d.row.index);
+          doc.setDrawColor(isTotal ? K.black : K.hair); doc.setLineWidth(isTotal ? 0.3 : 0.1);
+          if (isTotal) doc.line(x, cy, x + width, cy);
+          else if (d.row.index < d.table.body.length - 1) doc.line(x, cy + height, x + width, cy + height);
+        }
+      },
+    });
+    y = doc.lastAutoTable.finalY + 3;
+  };
+  const kv = (rows, keyWidth = 62) => table({
+    columnStyles:{ 0:{ cellWidth:keyWidth, textColor:K.grey }, 1:{ fontStyle:"normal" } },
+    styles:{ font:"helvetica", fontSize:8.3, cellPadding:{ top:0.7, bottom:0.7, left:0, right:1 }, textColor:K.text, lineWidth:0 },
+    body:rows, lines:false,
+  });
 
   doc.setProperties({ title:`Heizkostenabrechnung ${unit}`, author:S(v.landlordName), creator:"Heizkostenrechner EG/OG" });
 
-  // ===== Seite 1: Briefkopf =====
-  const boxY = y; y += 19;                 // Platz für Entwurfs-Hinweis
-
   const lName = txt("landlordName"), lAddr = txt("landlordAddress"), lContact = txt("landlordContact");
   const tenant = txt(u.tenantId), house = txt("propertyAddress");
-  const top = y;
-  font(6.5, "normal", COL.muted);
-  doc.text(S(`${plain(lName)} · ${plain(lAddr)}`), M, y);
-  doc.setDrawColor(...COL.muted); doc.setLineWidth(0.1); doc.line(M, y + 1, M + 85, y + 1);
-  y += 6;
-  lineCell(tenant, M, 10, "bold"); y += 4.8;
-  lineCell(`Wohnung ${unit} (${u.floor})`, M, 10, "normal"); y += 4.8;
-  lineCell(house, M, 10, "normal");
-  const leftEnd = y;
-  y = top;
-  [[lName, "bold"], [lAddr, "normal"], [lContact, "normal"]].forEach(([c, st]) => { lineCell(c, 210 - M, 8.5, st, "right"); y += 4.2; });
-  y += 2;
-  const bill = txt("billDate", "Datum der Abrechnung");
-  font(8.5); doc.text("Datum: ", 210 - M - doc.getTextWidth(plain(bill)) - 1, y, { align:"right" });
-  lineCell(bill, 210 - M, 8.5, "normal", "right");
-  y = Math.max(leftEnd, y) + 14;
-
-  // ===== Titel =====
   const pFrom = txt("periodFrom", "Beginn Abrechnungszeitraum"), pTo = txt("periodTo", "Ende Abrechnungszeitraum");
-  para(`Heizkosten- und Warmwasserkostenabrechnung${v.period ? " " + v.period : ""}`, { size:15, style:"bold", gap:1 });
-  para(`Abrechnungszeitraum ${plain(pFrom)} – ${plain(pTo)} (${num(v.billingMonths, 0)} Monate)`, { size:10, color:COL.muted, gap:3 });
+  const bill = txt("billDate", "Datum der Abrechnung");
+  const iban = txt("landlordIban", "IBAN");
+  const periodTxt = S(`${plain(pFrom)} - ${plain(pTo)}`);
+  const periodCell = isMissing(pFrom) || isMissing(pTo) ? { content:periodTxt, styles:PH } : periodTxt;
+  const due = u.balance > 0;
 
-  table({
-    theme:"plain", styles:{ fontSize:9, cellPadding:0.9 },
-    columnStyles:{ 0:{ cellWidth:48, textColor:COL.muted } },
-    body:[
-      ["Abrechnungsobjekt", house],
-      ["Nutzeinheit", `Wohnung ${unit} (${u.floor})`],
-      ["Nutzer", tenant],
-      ["Abrechnungszeitraum", isMissing(pFrom) || isMissing(pTo) ? { content:S(`${plain(pFrom)} – ${plain(pTo)}`), styles:PH } : S(`${plain(pFrom)} – ${plain(pTo)}`)],
-      ["Ihre Wohnfläche / gesamt", S(`${num(u.area)} m² / ${num(r.totalArea)} m²`)],
-      ["Heizungsanlage", "Zentrale Gasheizung mit Warmwasserbereitung (Erdgas)"],
-    ],
+  // ================= Seite 1: Anschreiben (DIN 5008, Form B) =================
+  // Briefkopf
+  y = 18; put(lName, L, 13, "bold", "left", K.black);
+  y = 23.5; font(8, "normal", K.grey);
+  doc.text(S([plain(lAddr), plain(lContact)].filter(Boolean).join("   |   ")), L, y);
+  doc.setDrawColor(K.black); doc.setLineWidth(0.4); doc.line(L, 27, RGT, 27);
+
+  // Anschriftfeld (45 mm von oben)
+  y = 50; font(6.5, "normal", K.grey);
+  doc.text(S(`${plain(lName)} · ${plain(lAddr)}`), L, y);
+  doc.setDrawColor(K.rule); doc.setLineWidth(0.1); doc.line(L, y + 1, L + 85, y + 1);
+  y = 57; put(tenant, L, 10, "normal", "left", K.black);
+  y += 4.6; put(`Wohnung ${unit} (${u.floor})`, L, 10, "normal", "left", K.black);
+  y += 4.6; put(house, L, 10, "normal", "left", K.black);
+
+  // Informationsblock rechts
+  const info = [
+    ["Abrechnungsobjekt", house],
+    ["Nutzeinheit", `${unit} / ${u.floor}`],
+    ["Abrechnungszeitraum", periodCell],
+    ["Wohnfläche", `${num(u.area)} m²`],
+    ["Datum", bill],
+  ];
+  y = 50;
+  info.forEach(([k, c]) => {
+    font(7.5, "normal", K.grey); doc.text(k, 125, y);
+    const s = plain(c);
+    const lines = doc.splitTextToSize(S(s), RGT - 155);
+    if (isMissing(c)) { put({ ...c, content:lines[0] }, 155, 7.5); }
+    else { font(7.5, "normal", K.black); doc.text(lines, 155, y); }
+    y += 4 * Math.max(1, isMissing(c) ? 1 : lines.length);
   });
 
-  // ===== Ergebnis =====
-  const due = u.balance >= 0;
+  // Betreff und Text
+  y = 103;
+  const entwurfY = 92;                       // Platz für Entwurfs-Hinweis über dem Betreff
+  font(11, "bold", K.black);
+  doc.text(S(`Heizkosten- und Warmwasserkostenabrechnung ${v.period || ""}`.trim()), L, y);
+  y += 8;
+  const tName = plain(tenant);
+  para(isMissing(tenant) ? "Sehr geehrte Damen und Herren," : `Guten Tag ${tName},`, { gap:3 });
+  para(`nachstehend erhalten Sie die Abrechnung der Kosten für Heizung und Warmwasser für den Abrechnungszeitraum ${periodTxt}. Die Kosten wurden nach der Heizkostenverordnung (HeizkostenV) verteilt, die CO2-Kosten nach dem Kohlendioxidkostenaufteilungsgesetz (CO2KostAufG). Die Einzelheiten der Berechnung entnehmen Sie den folgenden Seiten.`, { gap:5 });
+
+  // Ergebnisübersicht
+  font(9, "bold", K.black); doc.text("Ihre Abrechnung im Überblick", L, y); y += 2;
   table({
-    theme:"plain", styles:{ fontSize:9.5, cellPadding:1.8 },
-    columnStyles:{ 1:{ halign:"right", cellWidth:42 } },
+    head:[["", { content:"EUR", styles:{ halign:"right" } }]],
+    columnStyles:{ 1:{ halign:"right", cellWidth:35 } },
+    totals:[2, 4],
     body:[
-      ["Ihre Kosten Heizung und Warmwasser (ohne CO2-Kosten)", E(u.gas)],
-      ["Ihr Anteil an den CO2-Kosten (Mieteranteil)", E(u.co2)],
-      [bold("Ihre Heizkosten gesamt"), bold(eur(u.total))],
-      ["abzüglich Ihrer Vorauszahlungen", S("- " + eur(u.prepay))],
-      [bold(due ? "Nachzahlung" : "Guthaben", { fontSize:11, fillColor:COL.total }),
-       bold(eur(Math.abs(u.balance)), { fontSize:11, fillColor:COL.total, textColor: due ? COL.red : COL.green })],
+      ["Kosten für Heizung und Warmwasser", N(u.gas)],
+      ["Anteil CO2-Kosten (Mieteranteil)", N(u.co2)],
+      [B("Ihre Heizkosten"), B(num(u.total))],
+      ["abzüglich geleistete Vorauszahlungen", N(-u.prepay)],
+      [B(due ? "Nachzahlung zu Ihren Lasten" : "Guthaben zu Ihren Gunsten", { fontSize:9.5 }), B(num(Math.abs(u.balance)), { fontSize:9.5 })],
     ],
   });
-  if (due && u.balance > 0) {
-    const iban = txt("landlordIban", "IBAN");
-    para(`Bitte überweisen Sie den Nachzahlungsbetrag innerhalb von 30 Tagen nach Zugang dieser Abrechnung auf das Konto IBAN ${plain(iban)}, Verwendungszweck „Heizkosten ${v.period || ""} ${unit}“.`, { gap:4 });
-  } else if (!due) {
-    para("Das Guthaben wird Ihnen innerhalb von 30 Tagen nach Zugang dieser Abrechnung überwiesen bzw. mit der nächsten Zahlung verrechnet.", { gap:4 });
-  }
+  // doppelte Linie unter dem Endbetrag
+  doc.setDrawColor(K.black); doc.setLineWidth(0.25);
+  doc.line(RGT - 35, y - 3, RGT, y - 3); doc.line(RGT - 35, y - 2.4, RGT, y - 2.4);
+  y += 3;
 
-  // ===== 1. Gesamtkosten =====
-  h2("1. Kosten der Heizungs- und Warmwasseranlage");
+  if (due) {
+    para(`Bitte überweisen Sie den Betrag von ${eur(u.balance)} innerhalb von 30 Tagen nach Zugang dieser Abrechnung unter Angabe des Verwendungszwecks „Heizkosten ${v.period || ""} ${unit}“ auf folgendes Konto:`, { gap:1.5 });
+    y += 2.5; font(9, "normal", K.grey); doc.text("IBAN", L, y); put(iban, L + 14, 9, "bold", "left", K.black); y += 6;
+  } else if (u.balance < 0) {
+    para(`Das Guthaben von ${eur(-u.balance)} wird Ihnen innerhalb von 30 Tagen nach Zugang dieser Abrechnung erstattet.`, { gap:4 });
+  } else y += 2;
+  para("Die Rechnungen und Ablesebelege können Sie nach vorheriger Terminabsprache einsehen. Einwendungen gegen diese Abrechnung teilen Sie bitte spätestens bis zum Ablauf des zwölften Monats nach Zugang mit (§ 556 Abs. 3 BGB).", { gap:6 });
+  para("Mit freundlichen Grüßen", { gap:9 });
+  y -= 2; put(lName, L, 9, "normal", "left", K.black); y += 6;
+  para("Anlagen: Kostenaufstellung und Verteilung, CO2-Kostenaufteilung, Verbrauchsinformationen", { size:7.5, gray:K.grey });
+
+  // ================= Seite 2: Kostenaufstellung =================
+  doc.addPage(); y = TOP;
+  font(11, "bold", K.black); doc.text("Kostenaufstellung und Verteilung", L, y); y += 3;
+  kv([["Nutzer", tenant], ["Nutzeinheit", `${unit} / ${u.floor}`], ["Abrechnungszeitraum", periodCell]], 40);
+
   const co2Given = v.co2Cost > 0 && v.co2Kg > 0;
   if (!co2Given) missing.add("CO2-Kosten und CO2-Ausstoß laut Gasrechnung");
+  const phR = label => ({ content:`[${label}]`, styles:{ ...PH, halign:"right" } });
+
+  band("1  Gesamtkosten der Heizungs- und Warmwasseranlage");
   table({
-    head:[["Kostenart", { content:"Betrag", styles:{ halign:"right" } }]],
-    columnStyles:{ 1:{ halign:"right", cellWidth:42 } },
+    head:[["Kostenart", { content:"EUR", styles:{ halign:"right" } }]],
+    columnStyles:{ 1:{ halign:"right", cellWidth:35 } },
+    totals:[2],
     body:[
-      ["Gaskosten laut Rechnung (inkl. CO2-Kosten)", E(v.gasCost)],
-      ["abzüglich CO2-Kosten (gesonderte Aufteilung, Abschnitt 4)", co2Given ? S("- " + eur(v.co2Cost)) : { content:"[CO2-Kosten laut Gasrechnung]", styles:PH }],
-      [bold("Zu verteilende Kosten Heizung und Warmwasser"), bold(eur(r.netGas))],
+      ["Brennstoffkosten Erdgas laut Rechnung (einschließlich CO2-Kosten)", N(v.gasCost)],
+      ["abzüglich CO2-Kosten (gesonderte Aufteilung, Abschnitt 4)", co2Given ? N(-v.co2Cost) : phR("CO2-Kosten")],
+      [B("Zu verteilende Kosten"), B(num(r.netGas))],
     ],
   });
-  const gasKwhCell = numCell("gasKwh", x => `${num(x, 0)} kWh`, "Gasverbrauch laut Rechnung (kWh)");
-  table({
-    theme:"plain", styles:{ fontSize:8.5, cellPadding:0.9 }, columnStyles:{ 0:{ cellWidth:90, textColor:COL.muted } },
-    body:[["Brennstoffverbrauch Erdgas", gasKwhCell], ["Von der Anlage abgegebene Wärme (Wärmemengenzähler)", S(`${num(r.delivered, 0)} kWh`)]],
-  });
+  kv([["Brennstoffverbrauch Erdgas", numCell("gasKwh", x => `${num(x, 0)} kWh`, "Gasverbrauch laut Rechnung (kWh)")],
+      ["Abgegebene Wärme (Wärmemengenzähler)", `${num(r.delivered, 0)} kWh`]]);
 
-  // ===== 2. Aufteilung Heizung / Warmwasser =====
-  h2("2. Aufteilung auf Heizung und Warmwasser (§ 9 HeizkostenV)");
-  para("Der Anteil der Warmwasserbereitung wird mit einem Wärmemengenzähler gemessen (§ 9 Abs. 2 HeizkostenV).", { size:8.5, color:COL.muted });
+  band("2  Aufteilung auf Heizung und Warmwasser (§ 9 HeizkostenV)");
+  para("Die auf die Warmwasserbereitung entfallende Wärmemenge wird mit einem Wärmemengenzähler gemessen.", { size:8, gray:K.grey, gap:1 });
   table({
-    head:[["", { content:"Wärmemenge", styles:{ halign:"right" } }, { content:"Anteil", styles:{ halign:"right" } }, { content:"Kosten", styles:{ halign:"right" } }]],
-    columnStyles:{ 1:{ halign:"right" }, 2:{ halign:"right" }, 3:{ halign:"right" } },
+    head:[["", { content:"kWh", styles:{ halign:"right" } }, { content:"Anteil %", styles:{ halign:"right" } }, { content:"EUR", styles:{ halign:"right" } }]],
+    columnStyles:{ 1:{ halign:"right", cellWidth:28 }, 2:{ halign:"right", cellWidth:24 }, 3:{ halign:"right", cellWidth:35 } },
+    totals:[2],
     body:[
-      ["Heizung (Wärmemengenzähler EG + OG)", S(`${num(r.heatTotal, 0)} kWh`), S(pct(share(r.heatTotal, r.delivered))), E(r.heatPool)],
-      ["Warmwasser (Wärmemengenzähler Warmwasser)", S(`${num(v.wwHeatTotal, 0)} kWh`), S(pct(share(v.wwHeatTotal, r.delivered))), E(r.wwPool)],
-      [bold("Summe"), bold(`${num(r.delivered, 0)} kWh`), bold("100,00 %"), bold(eur(r.netGas))],
+      ["Heizung", N(r.heatTotal, 0), N(share(r.heatTotal, r.delivered) * 100), N(r.heatPool)],
+      ["Warmwasser", N(v.wwHeatTotal, 0), N(share(v.wwHeatTotal, r.delivered) * 100), N(r.wwPool)],
+      [B("Summe"), B(num(r.delivered, 0)), B("100,00"), B(num(r.netGas))],
     ],
   });
 
-  // ===== 3. Verteilung =====
-  h2("3. Verteilung auf Ihre Wohnung (§§ 7, 8 HeizkostenV: 30 % Grundkosten, 70 % Verbrauch)");
-  const unitPrice = (pool, units) => (units > 0 ? `${num(pool / units, 4)} €` : "–");
+  band("3  Verteilung auf Ihre Nutzeinheit (§§ 7, 8 HeizkostenV)");
+  const up = (pool, units) => (units > 0 ? N(pool / units, 6) : "-");
   table({
-    styles:{ fontSize:7.8, cellPadding:1.4 },
-    head:[["Kostenart", "Betrag gesamt", "Verteilung nach", "Einheiten ges.", "Preis je Einheit", "Ihre Einheiten", "Ihr Anteil"]],
+    styles:{ font:"helvetica", fontSize:7.8, cellPadding:{ top:1.25, bottom:1.25, left:1.3, right:1.3 }, textColor:K.text, lineWidth:0 },
+    head:[["Kostenart", "Gesamtkosten EUR", "Schlüssel", "Gesamteinheiten", "EUR je Einheit", "Ihre Einheiten", "Ihr Anteil EUR"]
+      .map((h, i) => ({ content:h, styles:{ halign:i === 0 || i === 2 ? "left" : "right" } }))],
     columnStyles:{ 1:{ halign:"right" }, 3:{ halign:"right" }, 4:{ halign:"right" }, 5:{ halign:"right" }, 6:{ halign:"right" } },
+    totals:[4],
     body:[
-      ["Heizung Grundkosten 30 %", E(r.heatBasePool), "Wohnfläche", S(`${num(r.totalArea)} m²`), S(unitPrice(r.heatBasePool, r.totalArea)), S(`${num(u.area)} m²`), E(u.heatBase)],
-      ["Heizung Verbrauch 70 %", E(r.heatUsePool), "Wärme", S(`${num(r.heatTotal, 0)} kWh`), S(unitPrice(r.heatUsePool, r.heatTotal)), S(`${num(u.heat, 0)} kWh`), E(u.heatUse)],
-      ["Warmwasser Grundkosten 30 %", E(r.wwBasePool), "Wohnfläche", S(`${num(r.totalArea)} m²`), S(unitPrice(r.wwBasePool, r.totalArea)), S(`${num(u.area)} m²`), E(u.wwBase)],
-      ["Warmwasser Verbrauch 70 %", E(r.wwUsePool), "Warmwasser", S(`${num(r.wwM3)} m³`), S(unitPrice(r.wwUsePool, r.wwM3)), S(`${num(u.ww)} m³`), E(u.wwUse)],
-      [{ content:"Ihre Kosten Heizung und Warmwasser", colSpan:6, styles:{ fontStyle:"bold" } }, bold(eur(u.gas), { halign:"right" })],
+      ["Heizung Grundkosten 30 %", N(r.heatBasePool), "m² Wohnfläche", N(r.totalArea), up(r.heatBasePool, r.totalArea), N(u.area), N(u.heatBase)],
+      ["Heizung Verbrauchskosten 70 %", N(r.heatUsePool), "kWh Wärme", N(r.heatTotal, 0), up(r.heatUsePool, r.heatTotal), N(u.heat, 0), N(u.heatUse)],
+      ["Warmwasser Grundkosten 30 %", N(r.wwBasePool), "m² Wohnfläche", N(r.totalArea), up(r.wwBasePool, r.totalArea), N(u.area), N(u.wwBase)],
+      ["Warmwasser Verbrauchskosten 70 %", N(r.wwUsePool), "m³ Warmwasser", N(r.wwM3, 3), up(r.wwUsePool, r.wwM3), N(u.ww, 3), N(u.wwUse)],
+      [{ content:"Ihre Kosten für Heizung und Warmwasser", colSpan:6, styles:{ fontStyle:"bold" } }, B(num(u.gas), { halign:"right" })],
     ],
   });
-  para("Die Verbrauchswerte sind die Differenz aus End- und Anfangsstand der Zähler im Abrechnungszeitraum.", { size:7.5, color:COL.muted, gap:3 });
+  para("Formel: Gesamtkosten × Anteil % ÷ Gesamteinheiten = EUR je Einheit; EUR je Einheit × Ihre Einheiten = Ihr Anteil. Verbrauchswerte = Endstand abzüglich Anfangsstand im Abrechnungszeitraum.", { size:7.3, gray:K.grey });
 
-  // ===== 4. CO2 =====
-  doc.addPage(); y = M;
-  h2("4. Aufteilung der CO2-Kosten (Kohlendioxidkostenaufteilungsgesetz)");
+  // ================= Seite 3: CO2 und Verbrauchsinformationen =================
+  doc.addPage(); y = TOP;
+  band("4  Aufteilung der CO2-Kosten (CO2KostAufG)");
   table({
-    columnStyles:{ 1:{ cellWidth:58, halign:"right" } },
+    head:[["", { content:"Wert", styles:{ halign:"right" } }]],
+    columnStyles:{ 1:{ halign:"right", cellWidth:45 } },
+    totals:[7],
     body:[
-      ["CO2-Ausstoß des Gebäudes laut Gasrechnung", co2Given ? S(`${num(v.co2Kg, 0)} kg`) : { content:"[CO2-Ausstoß]", styles:{ ...PH, halign:"right" } }],
-      ["CO2-Kosten laut Gasrechnung", co2Given ? E(v.co2Cost) : { content:"[CO2-Kosten]", styles:{ ...PH, halign:"right" } }],
-      [S(`CO2-Ausstoß je m² und Jahr (${num(v.co2Kg, 0)} kg ÷ ${num(r.totalArea)} m² × 12 ÷ ${num(v.billingMonths, 0)} Monate)`), S(`${num(r.specCo2)} kg/m²/a`)],
-      ["Einstufung", S(r.stage.label)],
-      ["Anteil Vermieter / Mieter", S(`${pct(r.stage.landlord)} / ${pct(r.stage.tenant)}`)],
-      ["Vom Vermieter getragen (nicht umgelegt)", E(r.co2Landlord)],
-      ["Von den Mietern zu tragen", E(r.co2Tenant)],
-      [bold(`Ihr Anteil (nach Wärmeverbrauch, ${pct(u.ds)})`), bold(eur(u.co2), { halign:"right" })],
+      ["CO2-Ausstoß des Gebäudes laut Brennstoffrechnung", co2Given ? S(`${num(v.co2Kg, 0)} kg`) : phR("CO2-Ausstoß")],
+      ["CO2-Kosten laut Brennstoffrechnung", co2Given ? S(`${num(v.co2Cost)} EUR`) : phR("CO2-Kosten")],
+      [S(`CO2-Ausstoß je m² Wohnfläche und Jahr (${num(v.co2Kg, 0)} kg ÷ ${num(r.totalArea)} m² × 12 ÷ ${num(v.billingMonths, 0)} Monate)`), S(`${num(r.specCo2)} kg/m²/a`)],
+      ["Einstufung nach Anlage zum CO2KostAufG", S(r.stage.label)],
+      ["Anteil Vermieter / Mieter", S(`${num(r.stage.landlord * 100, 0)} % / ${num(r.stage.tenant * 100, 0)} %`)],
+      ["vom Vermieter getragen", S(`${num(r.co2Landlord)} EUR`)],
+      ["von den Mietern zu tragen", S(`${num(r.co2Tenant)} EUR`)],
+      [B(`Ihr Anteil (nach Wärmeverbrauch ${num(u.ds * 100)} %)`), B(`${num(u.co2)} EUR`, { halign:"right" })],
     ],
   });
 
-  // ===== 5. Pflichtinformationen § 6a =====
-  h2("5. Verbrauchsinformationen (§ 6a HeizkostenV)");
-  const prevGiven = given(u.prevId);
-  const prev = v[u.prevId];
-  const avgPerM2 = share(r.dEg + r.dOg, r.totalArea);
+  band("5  Verbrauchsinformationen (§ 6a HeizkostenV)");
+  const prevGiven = given(u.prevId), prev = v[u.prevId];
   table({
-    columnStyles:{ 1:{ cellWidth:58, halign:"right" } },
+    head:[["", { content:"Wert", styles:{ halign:"right" } }]],
+    columnStyles:{ 1:{ halign:"right", cellWidth:45 } },
     body:[
-      ["Ihr Wärmeverbrauch Heizung + Warmwasser", S(`${num(u.kwh, 0)} kWh (${num(share(u.kwh, u.area), 1)} kWh/m²)`)],
-      ["Ihr Verbrauch im Vorjahreszeitraum", numCell(u.prevId, x => `${num(x, 0)} kWh`)],
-      ["Veränderung gegenüber dem Vorjahr", prevGiven && prev > 0 ? S(`${u.kwh >= prev ? "+" : ""}${num((u.kwh / prev - 1) * 100, 1)} %`) : "–"],
-      ["Vergleich: Durchschnitt aller Nutzer im Gebäude", S(`${num(avgPerM2, 1)} kWh/m²`)],
-      ["Energieträger / Brennstoffmix", "Erdgas 100 %"],
-      ["Treibhausgasemissionen Ihrer Wohnung (anteilig)", co2Given ? S(`${num(v.co2Kg * u.ds, 0)} kg CO2`) : { content:"[CO2-Ausstoß]", styles:{ ...PH, halign:"right" } }],
-      ["In den Gaskosten enthaltene Umsatzsteuer (Gebäude)", right(numCell("gasVat", eur, "Umsatzsteuer laut Gasrechnung"))],
-      ["In den Gaskosten enthaltene Energiesteuer (Gebäude)", right(numCell("gasEnergyTax", eur, "Energiesteuer laut Gasrechnung"))],
-      ["In den Gaskosten enthaltene CO2-Kosten nach BEHG (Gebäude)", co2Given ? E(v.co2Cost) : { content:"[CO2-Kosten]", styles:{ ...PH, halign:"right" } }],
+      ["Ihr Wärmeverbrauch Heizung und Warmwasser im Abrechnungszeitraum", S(`${num(u.kwh, 0)} kWh`)],
+      ["Ihr Wärmeverbrauch je m² Wohnfläche", S(`${num(share(u.kwh, u.area), 1)} kWh/m²`)],
+      ["Ihr Wärmeverbrauch im Vorjahreszeitraum", (c => isMissing(c) ? { ...c, styles:{ ...PH, halign:"right" } } : c)(numCell(u.prevId, x => `${num(x, 0)} kWh`))],
+      ["Veränderung gegenüber dem Vorjahr", prevGiven && prev > 0 ? S(`${u.kwh >= prev ? "+" : ""}${num((u.kwh / prev - 1) * 100, 1)} %`) : "-"],
+      ["Durchschnittsverbrauch aller Nutzer im Gebäude je m²", S(`${num(share(r.dEg + r.dOg, r.totalArea), 1)} kWh/m²`)],
+      ["Eingesetzter Energieträger / Brennstoffmix", "Erdgas 100 %"],
+      ["Treibhausgasemissionen Ihrer Nutzeinheit (anteilig)", co2Given ? S(`${num(v.co2Kg * u.ds, 0)} kg CO2`) : phR("CO2-Ausstoß")],
     ],
   });
-  para("Die Vorjahreswerte sind nicht witterungsbereinigt. Der Wärmeverbrauch Warmwasser ist anteilig nach Ihrem Warmwasserverbrauch zugeordnet.", { size:7.5, color:COL.muted, gap:3 });
+  font(8, "bold", K.black); ensure(8); doc.text("Steuern, Abgaben und Zölle in den Brennstoffkosten (Gebäude)", L, y + 1); y += 2.5;
+  const taxCell = (id, label) => (c => isMissing(c) ? { ...c, styles:{ ...PH, halign:"right" } } : c)(numCell(id, x => num(x), label));
   table({
-    theme:"plain", styles:{ fontSize:8.5, cellPadding:1 },
-    columnStyles:{ 0:{ cellWidth:58, fontStyle:"bold" } },
+    head:[["", { content:"EUR", styles:{ halign:"right" } }]],
+    columnStyles:{ 1:{ halign:"right", cellWidth:45 } },
     body:[
-      ["Energieberatung (Verbraucherorganisation)", "Verbraucherzentrale Energieberatung, www.verbraucherzentrale-energieberatung.de"],
-      ["Energieagentur", "Deutsche Energie-Agentur (dena), www.dena.de"],
-      ["Streitbeilegung", "Universalschlichtungsstelle des Bundes, Zentrum für Schlichtung e. V., Straßburger Straße 8, 77694 Kehl am Rhein, www.verbraucher-schlichter.de"],
+      ["Umsatzsteuer", taxCell("gasVat", "Umsatzsteuer laut Gasrechnung")],
+      ["Energiesteuer", taxCell("gasEnergyTax", "Energiesteuer laut Gasrechnung")],
+      ["CO2-Preis nach Brennstoffemissionshandelsgesetz (BEHG)", co2Given ? N(v.co2Cost) : phR("CO2-Kosten")],
     ],
   });
+  para("Vorjahreswerte sind nicht witterungsbereinigt. Der Wärmeverbrauch für Warmwasser ist Ihnen anteilig nach Ihrem Warmwasserverbrauch zugeordnet.", { size:7.3, gray:K.grey, gap:3 });
 
-  // ===== 6. Hinweise =====
-  h2("6. Hinweise");
-  [
-    "Die Abrechnung erfolgt nach der Heizkostenverordnung (HeizkostenV) und dem Kohlendioxidkostenaufteilungsgesetz (CO2KostAufG).",
-    "Die zugrunde liegenden Rechnungen und Ablesebelege können nach Terminabsprache beim Vermieter eingesehen werden.",
-    "Einwendungen gegen diese Abrechnung sind spätestens bis zum Ablauf des zwölften Monats nach Zugang mitzuteilen (§ 556 Abs. 3 Satz 5 BGB).",
-  ].forEach(h => { font(8, "normal", COL.muted); ensure(5); doc.text("•", M, y); para(h, { size:8, color:COL.muted, x:M + 4, width:W - 4, gap:1 }); });
+  band("6  Informationen und Kontakte");
+  kv([
+    ["Energieberatung", "Verbraucherzentrale Energieberatung, www.verbraucherzentrale-energieberatung.de"],
+    ["Energieagentur", "Deutsche Energie-Agentur (dena), www.dena.de"],
+    ["Streitbeilegung", "Universalschlichtungsstelle des Bundes, Zentrum für Schlichtung e. V., Straßburger Straße 8, 77694 Kehl am Rhein, www.verbraucher-schlichter.de"],
+  ], 40);
 
-  // ===== Anlage: Wasser / Allgemeinstrom =====
-  h2("Anlage: Wasser/Abwasser und Allgemeinstrom (über die Zähler des EG)");
-  para("Diese Kosten sind nicht Teil der Heizkostenabrechnung. Sie werden vom EG vorgelegt und vom OG anteilig erstattet.", { size:8, color:COL.muted, gap:2 });
+  band("Anlage  Wasser/Abwasser und Allgemeinstrom (nicht Teil der Heizkostenabrechnung)");
+  para("Diese Kosten laufen über die Zähler des EG. Das EG legt sie vor, das OG erstattet seinen Anteil.", { size:8, gray:K.grey, gap:1 });
   table({
-    head:[["Position", { content:"EG", styles:{ halign:"right" } }, { content:"OG", styles:{ halign:"right" } }]],
-    columnStyles:{ 1:{ halign:"right", cellWidth:32 }, 2:{ halign:"right", cellWidth:32 } },
+    head:[["Position", { content:"EG EUR", styles:{ halign:"right" } }, { content:"OG EUR", styles:{ halign:"right" } }]],
+    columnStyles:{ 1:{ halign:"right", cellWidth:30 }, 2:{ halign:"right", cellWidth:30 } },
+    totals:[3, 4],
     body:[
-      ["Wasser/Abwasser", E(r.waterEg), E(r.waterOg)],
-      [S(`Heizungsstrom (${num(r.heatKwh, 1)} kWh, nach Wärme)`), E(r.elHeatEg), E(r.elHeatOg)],
-      [S(`Beleuchtung (${num(r.restKwh, 1)} kWh, 50/50)`), E(r.elRestCost / 2), E(r.elRestCost / 2)],
-      [bold("Summe"), bold(eur(r.waterEg + r.elEg)), bold(eur(r.waterOg + r.elOg))],
-      [bold("OG erstattet dem EG", { fillColor:COL.total }), { content:"", styles:{ fillColor:COL.total } }, bold(eur(r.ogToEg), { fillColor:COL.total })],
+      ["Wasser/Abwasser", N(r.waterEg), N(r.waterOg)],
+      [S(`Heizungsstrom (${num(r.heatKwh, 1)} kWh, nach Wärme)`), N(r.elHeatEg), N(r.elHeatOg)],
+      [S(`Beleuchtung (${num(r.restKwh, 1)} kWh, je 50 %)`), N(r.elRestCost / 2), N(r.elRestCost / 2)],
+      [B("Summe"), B(num(r.waterEg + r.elEg)), B(num(r.waterOg + r.elOg))],
+      [B("Erstattung OG an EG"), "", B(num(r.ogToEg))],
     ],
   });
 
-  // ===== Entwurfs-Hinweis, Wasserzeichen, Fußzeile =====
+  // ================= Entwurfs-Hinweis, Falzmarken, Fußzeile =================
   const pages = doc.getNumberOfPages();
   if (missing.size) {
     doc.setPage(1);
-    font(7.5);
-    let list = doc.splitTextToSize(S([...missing].join(" · ")), W - 6);
-    if (list.length > 2) list = [list[0], list[1].replace(/\s*\S*$/, " …")];
-    doc.setFillColor(...COL.ph); doc.setDrawColor(...COL.red); doc.setLineWidth(0.3);
-    doc.rect(M, boxY - 2, W, 15, "FD");
-    font(8.5, "bold", COL.red);
-    doc.text("ENTWURF – folgende Angaben fehlen noch (im Dokument rot markiert):", M + 3, boxY + 2.5);
-    font(7.5, "normal", COL.red);
-    doc.text(list, M + 3, boxY + 7);
+    font(7, "normal", RED);
+    let list = doc.splitTextToSize(S([...missing].join(" · ")), W - 4);
+    if (list.length > 1) list = [list[0].replace(/\s*\S*$/, " …")];
+    doc.setDrawColor(...RED); doc.setLineWidth(0.3);
+    doc.rect(L, entwurfY - 4, W, 8.5, "S");
+    font(7.5, "bold", RED);
+    doc.text("ENTWURF - fehlende Angaben sind rot markiert:", L + 2, entwurfY - 0.5);
+    font(7, "normal", RED);
+    doc.text(list, L + 2, entwurfY + 3);
   }
   for (let i = 1; i <= pages; i++) {
     doc.setPage(i);
     if (missing.size) {
       doc.saveGraphicsState();
-      doc.setGState(new doc.GState({ opacity:0.08 }));
-      font(90, "bold", COL.red);
-      doc.text("ENTWURF", 38, 225, { angle:35 });
+      doc.setGState(new doc.GState({ opacity:0.06 }));
+      font(80, "bold", K.black);
+      doc.text("ENTWURF", 45, 215, { angle:35 });
       doc.restoreGraphicsState();
     }
-    font(7, "normal", COL.muted);
-    doc.text(S(`Heizkostenabrechnung ${v.period || ""} – Wohnung ${unit}`), M, 289);
-    doc.text(`Seite ${i} von ${pages}`, 210 - M, 289, { align:"right" });
+    // Falz- und Lochmarken (DIN 5008)
+    doc.setDrawColor(K.rule); doc.setLineWidth(0.2);
+    doc.line(4, 105, 8, 105); doc.line(4, 148.5, 7, 148.5); doc.line(4, 210, 8, 210);
+    // Fußzeile
+    if (i > 1) {   // Kopf der Folgeseiten
+      font(7.5, "normal", K.grey);
+      doc.text(S(`Heizkostenabrechnung ${v.period || ""} · Nutzeinheit ${unit}`), L, 20);
+      doc.text(S(plain(tenant)), RGT, 20, { align:"right" });
+      doc.setDrawColor(K.rule); doc.setLineWidth(0.1); doc.line(L, 22, RGT, 22);
+    }
+    doc.setDrawColor(K.rule); doc.setLineWidth(0.1); doc.line(L, 280, RGT, 280);
+    font(6.8, "normal", K.grey);
+    doc.text(S([plain(lName), plain(lAddr), "IBAN " + plain(iban)].join("  ·  ")), L, 284);
+    doc.text(`Seite ${i} von ${pages}`, RGT, 284, { align:"right" });
   }
   return { doc, missing: missing.size };
 }
