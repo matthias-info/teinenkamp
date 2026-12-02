@@ -28,6 +28,7 @@ main { min-width:0; display:flex; flex-direction:column; padding:40px clamp(20px
 
 .sidebar { position:sticky; top:0; height:100vh; overflow-y:auto; display:flex; flex-direction:column;
   padding:30px 22px 24px; background:var(--side); color:var(--side-ink); }
+.sidebar nav { min-width:0; }   /* lets the step list scroll on its own instead of widening the page */
 .brand { display:flex; gap:12px; align-items:flex-start; }
 .brand-icon { flex:none; width:38px; height:38px; }
 .brand h1 { margin:0; font-size:16px; line-height:1.25; font-weight:700; }
@@ -209,9 +210,19 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .step { padding:22px 18px 26px; }
   .step h2, #results h2 { font-size:22px; }
   .wizard-nav { margin:14px -14px 0; padding:14px 14px 18px; }
-  .wizard-nav button { flex:1; min-width:0; }
-  .wizard-nav .extra { flex:none; }
-  .wizard-nav.is-result .extra.pdfs { padding:16px; }
+  .wizard-nav { flex-wrap:nowrap; }
+  .wizard-nav button { flex:1; min-width:0; padding:0 12px; white-space:nowrap; }
+  .wizard-nav button.secondary-nav, .wizard-nav #back { flex:0 0 auto; }
+  .wizard-nav button.primary { flex:1 1 auto; }
+  .wizard-nav .extra { flex:1 1 100%; min-width:0; flex-wrap:wrap; gap:6px 20px; }
+  .wizard-nav .extra button.link { white-space:normal; flex:none; }
+  /* result page: PDF buttons stacked at full width, actions below in a tidy grid */
+  .wizard-nav.is-result { flex-wrap:wrap; display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .wizard-nav.is-result .extra.pdfs { grid-column:1 / -1; flex-direction:column; padding:18px 16px; gap:10px; }
+  .wizard-nav.is-result .extra.pdfs::before { flex-basis:auto; }
+  .wizard-nav.is-result .extra.pdfs button { width:100%; flex:none; }
+  .wizard-nav.is-result > button.primary { grid-column:1 / -1; }
+  .wizard-nav.is-result .extra:not(.pdfs) { grid-column:1 / -1; }
   .status { right:14px; left:14px; bottom:84px; text-align:center; }
   .payments li { flex-direction:column; align-items:flex-start; gap:6px; }
   input { font-size:16px; }   /* iOS zooms into inputs below 16 px */

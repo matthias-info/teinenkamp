@@ -85,6 +85,8 @@ function updateStepper(n, values) {
     li.className = i < n ? "done" : i === n ? (n === RESULT_STEP ? "finished" : "current") : i <= furthest ? "reached" : "";
     if (i === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
   });
+  // On phones the step list scrolls sideways: keep the current step in view
+  document.querySelector("#stepper [aria-current]")?.scrollIntoView?.({ block: "nearest", inline: "center" });
 }
 
 /** One PDF button per tenancy (EG and OG, or every tenant after a change). */
