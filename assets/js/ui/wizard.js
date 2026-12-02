@@ -9,7 +9,7 @@ import { UNITS } from "../model/units.js";
 import { validate } from "../model/validate.js";
 import { exportPdf } from "../pdf/export.js";
 import { $, readValues } from "./dom.js";
-import { EURO_IDS, applyVisibility, formatEuroInput, markPlaceholder, syncRadios } from "./form.js";
+import { EURO_IDS, applyVisibility, derivePeriodDates, formatEuroInput, markPlaceholder, syncRadios } from "./form.js";
 import { renderPowerCheck } from "./power-check.js";
 import { renderResults } from "./results.js";
 import { clearValues, loadValues, saveValues } from "./storage.js";
@@ -158,6 +158,10 @@ export function initWizard() {
     if (i < step && isStepActive(i, readValues())) go(i);
   }));
 
+  // The year in "Bezeichnung" pre-fills the period dates (before the generic re-validation below).
+  $("period").addEventListener("input", () => {
+    if (derivePeriodDates()) ["periodFrom", "periodTo"].forEach(markPlaceholder);
+  });
   for (const id of INPUT_IDS) {
     $(id).addEventListener("keydown", event => { if (event.key === "Enter" && step < RESULT_STEP) next(); });
     $(id).addEventListener("input", () => { markPlaceholder(id); applyVisibility(); revalidateLive(); });
@@ -175,6 +179,7 @@ export function initWizard() {
   EURO_IDS.forEach(id => $(id).addEventListener("change", () => formatEuroInput(id)));
 
   loadValues();
+  derivePeriodDates();
   EURO_IDS.forEach(formatEuroInput);
   TEXT_IDS.forEach(markPlaceholder);
   syncRadios();

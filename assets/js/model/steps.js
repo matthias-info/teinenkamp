@@ -61,7 +61,7 @@ export const STEPS = [
           help: "Abgerechnet wird trotzdem erst nach Ende des Abrechnungszeitraums – dann für jeden Mieter getrennt." },
       ] },
       { legend: "Abrechnungszeitraum", note: "Die Dauer wird für die CO₂-Stufe auf 12 Monate hochgerechnet. Beginn und Ende im Format TT.MM.JJJJ – bei einem Mieterwechsel erforderlich.", fields: [
-        { id: "period", label: "Bezeichnung", isText: true, example: "2026", help: "Optional, nur zur Beschriftung." },
+        { id: "period", label: "Bezeichnung", isText: true, example: "2026", help: "Ein Jahr (z. B. 2025) füllt Beginn und Ende automatisch aus; beides bleibt änderbar." },
         { id: "billingMonths", label: "Dauer", unit: "Monate", value: "12", required: true },
         { id: "periodFrom", label: "Beginn", fullLabel: "Beginn des Abrechnungszeitraums", isText: true, value: "[01.01.2026]" },
         { id: "periodTo", label: "Ende", fullLabel: "Ende des Abrechnungszeitraums", isText: true, value: "[31.12.2026]" },

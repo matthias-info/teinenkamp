@@ -91,6 +91,30 @@ function renderTenantInfo(values) {
   }
 }
 
+/**
+ * Fills the period dates from a year entered in "Bezeichnung" (01.01.–31.12.).
+ * Only empty fields, placeholders and dates that were themselves derived from the previous
+ * year are replaced, so manually adjusted dates are kept. Returns true if a date changed.
+ */
+let derivedFromYear = null;
+export function derivePeriodDates() {
+  const year = /^\d{4}$/.test($("period").value.trim()) ? $("period").value.trim() : null;
+  if (!year) return false;   // keep the last valid year while the user is still typing
+  const previous = derivedFromYear;
+  derivedFromYear = year;
+
+  let changed = false;
+  for (const [id, dayMonth] of [["periodFrom", "01.01."], ["periodTo", "31.12."]]) {
+    const current = $(id).value.trim();
+    const isAuto = !current || isPlaceholder(current) || (previous && current === dayMonth + previous);
+    if (isAuto && current !== dayMonth + year) {
+      $(id).value = dayMonth + year;
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 /** Highlights placeholder values like "[Name Vermieter]". */
 export const markPlaceholder = id => $(id).classList.toggle("ph", isPlaceholder($(id).value));
 
