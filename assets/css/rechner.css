@@ -37,13 +37,14 @@ main { min-width:0; display:flex; flex-direction:column; padding:40px clamp(20px
 
 /* ---------- Vertical step navigation ---------- */
 .stepper { list-style:none; margin:34px 0 28px; padding:0; counter-reset:s; display:flex; flex-direction:column; gap:4px; }
-.stepper li { position:relative; display:flex; align-items:center; gap:14px; padding:6px 12px 6px 8px; border-radius:var(--radius-sm);
-  counter-increment:s; font-size:15px; font-weight:600; color:var(--side-muted); cursor:default; transition:background .15s, color .15s; }
+/* Circle and connector are both positioned against the list item, so the line always runs exactly from circle to circle */
+.stepper li { position:relative; display:flex; align-items:center; min-height:40px; padding:6px 12px 6px 50px; border-radius:var(--radius-sm);
+  counter-increment:s; font-size:15px; font-weight:600; line-height:1.25; color:var(--side-muted); cursor:default; transition:background .15s, color .15s; }
 .stepper li[hidden] { display:none; }
-.stepper li::before { content:counter(s); flex:none; display:grid; place-items:center; width:28px; height:28px; border-radius:50%;
-  border:2px solid var(--side-line); font-size:12px; font-weight:700; color:var(--side-muted); transition:background .15s, border-color .15s; }
-/* connector line to the next step */
-.stepper li::after { content:""; position:absolute; left:21px; top:34px; height:14px; width:2px; background:var(--side-line); }
+.stepper li::before { content:counter(s); position:absolute; left:8px; top:50%; margin-top:-14px; box-sizing:border-box; display:grid; place-items:center;
+  width:28px; height:28px; border-radius:50%; border:2px solid var(--side-line); font-size:12px; font-weight:700; line-height:1; color:var(--side-muted); transition:background .15s, border-color .15s; }
+/* connector from the bottom of this circle to the top of the next one (list gap is 4px, item padding keeps the rest) */
+.stepper li::after { content:""; position:absolute; left:21px; width:2px; top:calc(50% + 14px); bottom:-10px; background:var(--side-line); }
 .stepper li:last-child::after { display:none; }
 .stepper li.done { color:#fff; cursor:pointer; }
 .stepper li.done:hover { background:rgba(255,255,255,.07); }
@@ -195,7 +196,8 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .brand h1 { font-size:15px; }
   .brand-icon { width:32px; height:32px; }
   .stepper { flex-direction:row; gap:6px; margin:14px -4px 0; padding:0 4px 4px; overflow-x:auto; }
-  .stepper li { flex:none; gap:8px; padding:4px 8px 4px 4px; font-size:0; }
+  .stepper li { flex:none; min-height:0; gap:8px; padding:4px 8px 4px 4px; font-size:0; }
+  .stepper li::before { position:static; margin:0; flex:none; }
   .stepper li::after { display:none; }
   .stepper li.current { font-size:13px; }
   .stepper li.done, .stepper li.finished { gap:0; padding-right:4px; }
