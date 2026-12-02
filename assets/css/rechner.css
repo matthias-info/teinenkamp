@@ -13,7 +13,12 @@
   --control-h:42px;
   --font:Arial, "Helvetica Neue", Helvetica, sans-serif;   /* same family as the PDF statements */
 }
-* { box-sizing:border-box; }
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+/* App-like touch behaviour: no double-tap zoom or tap delay, no accidental text selection on controls */
+html, body, button, label, summary, .stepper li { touch-action:manipulation; }
+button, summary, .stepper, .opt { user-select:none; -webkit-user-select:none; -webkit-touch-callout:none; }
+body { overscroll-behavior-x:none; }
 body { margin:0; font:15px/1.5 var(--font); color:var(--ink); background:var(--bg); }
 
 /* The hidden attribute must win over any display rule (conditional fields, steps, sections) */
@@ -195,7 +200,7 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
 /* ---------- Tablets and phones: sidebar becomes a compact top bar ---------- */
 @media (max-width:900px) {
   .app { display:block; }
-  .sidebar { position:static; height:auto; padding:16px 16px 12px; }
+  .sidebar { position:static; height:auto; padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left)); }
   .brand p, .side-foot { display:none; }
   .brand h1 { font-size:15px; }
   .brand-icon { width:32px; height:32px; }
@@ -206,10 +211,10 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .stepper li.current { font-size:13px; }
   .stepper li.done, .stepper li.finished { gap:0; padding-right:4px; }
   .stepper li.current::before { background:#fff; }
-  main { padding:20px 14px 0; }
+  main { padding:20px calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left)); }
   .step { padding:22px 18px 26px; }
   .step h2, #results h2 { font-size:22px; }
-  .wizard-nav { margin:14px -14px 0; padding:14px 14px 18px; }
+  .wizard-nav { margin:14px -14px 0; padding:14px 14px calc(18px + env(safe-area-inset-bottom)); }
   .wizard-nav { flex-wrap:nowrap; }
   .wizard-nav button { flex:1; min-width:0; padding:0 12px; white-space:nowrap; }
   .wizard-nav button.secondary-nav, .wizard-nav #back { flex:0 0 auto; }
@@ -223,7 +228,7 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .wizard-nav.is-result .extra.pdfs button { width:100%; flex:none; }
   .wizard-nav.is-result > button.primary { grid-column:1 / -1; }
   .wizard-nav.is-result .extra:not(.pdfs) { grid-column:1 / -1; }
-  .status { right:14px; left:14px; bottom:84px; text-align:center; }
+  .status { right:14px; left:14px; bottom:calc(84px + env(safe-area-inset-bottom)); text-align:center; }
   .payments li { flex-direction:column; align-items:flex-start; gap:6px; }
   input { font-size:16px; }   /* iOS zooms into inputs below 16 px */
 }
