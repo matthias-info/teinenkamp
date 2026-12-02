@@ -21,7 +21,7 @@ assets/
     ui/form.js               Formular erzeugen, Felder ein-/ausblenden
     ui/results.js            Ergebnisseite
     ui/wizard.js             Schritte, Fehleranzeige, Speichern, Ereignisse
-    pdf/abrechnung.js        PDF-Abrechnung (jsPDF + jspdf-autotable, lädt bei Bedarf von jsDelivr)
+    pdf/abrechnung.js        PDF-Abrechnung (jsPDF 4.2.1 + jspdf-autotable 5.0.9, lädt bei Bedarf von jsDelivr)
 ```
 
 Die JavaScript-Dateien sind ES-Module. Sie laufen nur über einen Webserver (GitHub Pages oder lokal z. B. `python3 -m http.server`), nicht per Doppelklick als `file://`.

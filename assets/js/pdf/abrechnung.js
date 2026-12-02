@@ -6,12 +6,13 @@ import { computeTenants } from "../model/tenants.js";
 import { $, collect, say } from "../ui/dom.js";
 
 export const PDF_LIBS = [
-  "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js",
-  "https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js",
+  // jsPDF 4.2.1 (aktuell, inkl. Sicherheitskorrekturen) und jspdf-autotable 5.0.9 (unterstützt jsPDF 2–4)
+  "https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js",
+  "https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.js",
 ];
 let pdfLibsLoading = null;
 export function loadPdfLibs() {
-  if (window.jspdf?.jsPDF?.API?.autoTable) return Promise.resolve();
+  if (window.jspdf?.jsPDF && typeof window.autoTable === "function") return Promise.resolve();
   if (!pdfLibsLoading) {
     pdfLibsLoading = PDF_LIBS.reduce((p, src) => p.then(() => new Promise((ok, fail) => {
       const s = document.createElement("script");
@@ -142,7 +143,7 @@ export function buildPdf(r, t, sg) {
   };
   // Tabelle: weiß, Haarlinien, fette Linie über Summenzeilen
   const table = ({ totals = [], lines = true, ...opts }) => {
-    doc.autoTable({
+    window.autoTable(doc, {
       startY:y, margin:{ left:L, right:210 - RGT, top:TOP, bottom:297 - BOTTOM },
       theme:"plain", pageBreak:"avoid", rowPageBreak:"avoid",
       styles:{ font:"helvetica", fontSize:8.3, cellPadding:{ top:1.25, bottom:1.25, left:1.6, right:1.6 }, textColor:K.text, lineWidth:0 },
