@@ -1,7 +1,7 @@
 // Step-by-step wizard: navigation, error display, result step and event wiring.
 
 import { formatDate } from "../lib/dates.js";
-import { escapeHtml } from "../lib/format.js";
+import { escapeHtml, isPlaceholder } from "../lib/format.js";
 import { parseNumberInput } from "../lib/numbers.js";
 import { computeBuilding } from "../model/building.js";
 import { ALL_FIELDS, INPUT_IDS, LABELS, RESULT_STEP, STEPS, TEXT_IDS, isFieldShown, isStepActive } from "../model/steps.js";
@@ -71,36 +71,88 @@ export function nextActiveStep(from, dir) {
 }
 
 function updateStepper(n, values) {
-  // "Schritt n von N" counts only the active steps, including the result as the last one
-  const total = STEPS.filter((_, i) => isStepActive(i, values)).length + 1;
-  let number = 0;
-  STEPS.forEach((_, i) => {
-    $("step" + i).hidden = i !== n;
-    if (isStepActive(i, values)) $("step" + i).querySelector(".step-no").textContent = ++number;
-    $("step" + i).querySelector(".step-total").textContent = total;
-  });
   $("inputs").hidden = n === RESULT_STEP;
   $("results").hidden = n !== RESULT_STEP;
+  STEPS.forEach((_, i) => { $("step" + i).hidden = i !== n; });
+  renderStepStates(n, values);
+}
+
+// ---------- Step status (menu, progress bar) ----------
+
+/** Open placeholders and missing/invalid entries of one step. */
+function stepIssues(index, values) {
+  const placeholders = STEPS[index].fields
+    .filter(f => f.isText && isFieldShown(f.id, values) && isPlaceholder($(f.id).value)).length;
+  return { errors: stepErrors(index).length, placeholders };
+}
+
+/** Status of every step shown in the menu: "ok", "warn" (placeholders left) or "error" (entries missing/invalid). */
+function stepStatuses(n, values) {
+  const statuses = STEPS.map((_, i) => {
+    // Only steps that were reached are judged; the current step is being edited right now
+    if (i === n || i > furthest || !isStepActive(i, values)) return { level: "ok", hint: "" };
+    const { errors, placeholders } = stepIssues(i, values);
+    // Missing entries are only flagged for steps that were passed, not for the first still-open step
+    if (errors && i < furthest) return { level: "error", hint: "Angaben prüfen" };
+    if (placeholders) return { level: "warn", hint: placeholders === 1 ? "1 Platzhalter offen" : `${placeholders} Platzhalter offen` };
+    return { level: "ok", hint: "" };
+  });
+  // The result: placeholders anywhere mean the PDF is marked as a draft
+  const open = STEPS.some((_, i) => i < RESULT_STEP && isStepActive(i, values) && stepIssues(i, values).placeholders);
+  const resultReached = RESULT_STEP <= furthest;
+  statuses.push(open && resultReached ? { level: "warn", hint: "PDF wird als Entwurf markiert" } : { level: "ok", hint: "" });
+  return statuses;
+}
+
+/** Re-renders the state of all steps in the side menu, the progress bar and the phone step list. */
+function renderStepStates(n, values) {
+  const statuses = stepStatuses(n, values);
   document.querySelectorAll("#stepper li").forEach((li, i) => {
-    li.className = i < n ? "done" : i === n ? (n === RESULT_STEP ? "finished" : "current") : i <= furthest ? "reached" : "";
+    const state = i < n ? "done" : i === n ? (n === RESULT_STEP ? "finished" : "current") : i <= furthest ? "reached" : "";
+    const { level, hint } = statuses[i];
+    li.className = level === "ok" ? state : `${state} ${level}`;
+    li.title = hint;
+    li.querySelector(".hint").textContent = hint;
     if (i === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
   });
-  renderStepMenu(n, values, total);
+  renderStepMenu(n, values, statuses);
 }
 
 /** Phones: label of the current step plus the full list of steps behind it. */
-function renderStepMenu(n, values, total) {
+function renderStepMenu(n, values, statuses) {
   const titles = [...STEPS.map(s => s.title), "Ergebnis"];
+  const total = STEPS.filter((_, i) => isStepActive(i, values)).length + 1;   // the result counts as the last step
   let position = 0, current = 0;
   $("step-menu").innerHTML = titles.map((title, i) => {
     if (!isStepActive(i, values)) return "";
     position++;
     if (i === n) current = position;
     const state = i < n ? "done" : i === n ? "current" : i <= furthest ? "reached" : "locked";
-    const mark = state === "done" ? "✓" : position;
-    return `<li><button type="button" class="${state}" data-i="${i}"${state === "locked" ? " disabled" : ""}><span class="no">${mark}</span>${escapeHtml(title)}</button></li>`;
+    const { level, hint } = statuses[i];
+    const mark = level !== "ok" ? "!" : state === "done" ? "✓" : position;
+    return `<li><button type="button" class="${state} ${level}" data-i="${i}"${state === "locked" ? " disabled" : ""}>`
+      + `<span class="no">${mark}</span><span class="txt">${escapeHtml(title)}${hint ? `<small>${escapeHtml(hint)}</small>` : ""}</span></button></li>`;
   }).join("");
   $("step-toggle-label").textContent = `Schritt ${current} von ${total} · ${titles[n]}`;
+  // "Schritt n von N" in the step cards counts only the active steps
+  let number = 0;
+  STEPS.forEach((_, i) => {
+    if (isStepActive(i, values)) $("step" + i).querySelector(".step-no").textContent = ++number;
+    $("step" + i).querySelector(".step-total").textContent = total;
+  });
+}
+
+/** The furthest step reachable with the current data: the first step with missing entries, or the result. */
+function reachableStep() {
+  for (let i = 0; i < RESULT_STEP; i++) if (stepErrors(i).length) return i;
+  return RESULT_STEP;
+}
+
+let statusTimer;
+/** Keeps the step states live while typing (placeholder filled in, required entry cleared, ...). */
+function scheduleStatusRefresh() {
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => renderStepStates(step, readValues()), 200);
 }
 
 function closeStepMenu() {
@@ -227,6 +279,9 @@ export function initWizard() {
     const button = event.target.closest("button[data-i]");
     if (button) navigateTo(+button.dataset.i);
   });
+  document.addEventListener("input", scheduleStatusRefresh);
+  document.addEventListener("change", scheduleStatusRefresh);
+
   // Data actions live in the side menu, so values can be saved at any step
   $("act-export").addEventListener("click", () => { exportValuesToFile(); closeStepMenu(); });
   $("act-import").addEventListener("click", () => { closeStepMenu(); $("import-file").click(); });
@@ -275,6 +330,7 @@ export function initWizard() {
 
   loadValues();
   refreshAfterLoad();
+  furthest = reachableStep();   // saved data that is complete unlocks the menu up to that step
   go(0);
 }
 
@@ -304,7 +360,7 @@ async function importFromFile(file) {
   Object.entries(values).forEach(([id, value]) => { $(id).value = value; });
   refreshAfterLoad();
   saveValues({ silent: true });
-  furthest = 0;
+  furthest = reachableStep();   // the menu follows the loaded data: complete data unlocks up to the result
   go(0);
   showStatus("Eingaben aus Datei geladen.");
 }

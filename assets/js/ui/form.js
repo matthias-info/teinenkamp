@@ -62,7 +62,7 @@ const stepHtml = (step, index) => `
 /** Renders all steps and the progress bar. */
 export function renderForm() {
   $("inputs").innerHTML = STEPS.map(stepHtml).join("");
-  $("stepper").innerHTML = [...STEPS.map(step => step.title), "Ergebnis"].map((title, i) => `<li data-i="${i}">${title}</li>`).join("");
+  $("stepper").innerHTML = [...STEPS.map(step => step.title), "Ergebnis"].map((title, i) => `<li data-i="${i}"><span class="txt">${title}<small class="hint"></small></span></li>`).join("");
 }
 
 /** Shows/hides fields, sections and steps that depend on other inputs (tenant change). */

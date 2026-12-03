@@ -69,6 +69,16 @@ main { min-width:0; display:flex; flex-direction:column; padding:40px clamp(20px
 .stepper li.current { background:rgba(255,255,255,.12); color:#fff; }
 .stepper li.current::before { background:#fff; border-color:#fff; color:var(--side); }
 .stepper li.finished { color:#fff; }
+.stepper li .txt { display:flex; flex-direction:column; min-width:0; }
+.stepper li .hint { display:none; margin-top:1px; font-size:12px; font-weight:500; line-height:1.3; }
+/* Step status: yellow = placeholders left, red = entries missing or invalid */
+.stepper li.warn .hint, .stepper li.error .hint { display:block; }
+.stepper li.warn .hint { color:#f6d27f; }
+.stepper li.error .hint { color:#ffb8b3; }
+.stepper li.warn::before, .stepper li.error::before { content:"!"; font-size:15px; }
+.stepper li.warn::before { background:#f2b84b; border-color:#f2b84b; color:#3b2a05; }
+.stepper li.error::before { background:#e5635d; border-color:#e5635d; color:#fff; }
+.stepper li.warn::after, .stepper li.error::after { background:var(--side-line); }
 
 /* Phone-only step line and list (hidden on desktop, where the sidebar lists all steps) */
 .step-toggle, .step-menu { display:none; }
@@ -256,10 +266,16 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .step-toggle .chev { flex:none; width:9px; height:9px; margin:-4px 4px 0 0; border-right:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(45deg); transition:transform .15s; }
   .step-toggle[aria-expanded="true"] .chev { margin-top:4px; transform:rotate(-135deg); }
   .step-menu { display:block; list-style:none; margin:6px 0 4px; padding:6px; background:rgba(255,255,255,.1); border-radius:10px; }
-  .step-menu button { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; min-height:44px; padding:0 10px; border:0; border-radius:8px; background:none; color:#fff; font-size:15px; font-weight:600; text-align:left; }
+  .step-menu button { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; min-height:48px; padding:4px 10px; border:0; border-radius:8px; background:none; color:#fff; font-size:15px; font-weight:600; text-align:left; }
   .step-menu button:hover { background:rgba(255,255,255,.1); }
   .step-menu .no { flex:none; display:grid; place-items:center; width:26px; height:26px; border-radius:50%; border:2px solid rgba(255,255,255,.6); font-size:12px; font-weight:700; }
   .step-menu .done .no { background:#3f9d86; border-color:#3f9d86; }
+  .step-menu .txt { display:flex; flex-direction:column; line-height:1.25; }
+  .step-menu small { margin-top:1px; font-size:12.5px; font-weight:500; }
+  .step-menu .warn .no { background:#f2b84b; border-color:#f2b84b; color:#3b2a05; }
+  .step-menu .warn small { color:#f6d27f; }
+  .step-menu .error .no { background:#e5635d; border-color:#e5635d; color:#fff; }
+  .step-menu .error small { color:#ffb8b3; }
   .step-menu .current { background:rgba(255,255,255,.16); }
   .step-menu .current .no { background:#fff; border-color:#fff; color:var(--side); }
   .step-menu .locked { color:rgba(255,255,255,.5); cursor:default; }
@@ -274,8 +290,10 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .stepper li.done::before, .stepper li.finished::before { background:#3f9d86; }
   .stepper li.reached::before { background:rgba(255,255,255,.65); }
   .stepper li.current::before { background:#fff; }
+  .stepper li.warn::before { content:""; background:#f2b84b; }
+  .stepper li.error::before { content:""; background:#e5635d; }
   .stepper li::after { display:none; }
-  .stepper li .sk { display:none; }
+  .stepper li .sk, .stepper li .txt, .stepper li .hint { display:none !important; }
   .sk-grid { grid-template-columns:minmax(0, 1fr); }
   main { padding:20px calc(14px + env(safe-area-inset-right)) 0 calc(14px + env(safe-area-inset-left)); }
   .step { padding:22px 18px 26px; }
