@@ -337,3 +337,10 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
 .errors.missing { background:#fdf5e1; border-color:#e6cf8f; color:#6b4e0a; margin-top:16px; }
 .errors.missing p { margin:0 0 8px; }
 .errors.missing ul { margin:0; padding-left:18px; }
+
+/* Address suggestions */
+.suggestions { position:absolute; z-index:20; left:0; right:0; top:calc(100% + 4px); margin:0; padding:4px; list-style:none;
+  background:#fff; border:1px solid var(--line-strong); border-radius:var(--radius-sm); box-shadow:0 8px 24px rgba(20,48,42,.16); }
+.suggestions li { padding:9px 10px; border-radius:6px; font-size:15px; cursor:pointer; }
+.suggestions li:hover, .suggestions li.active { background:var(--accent-soft); }
+.field[data-field="propertyAddress"], .field[data-field="landlordAddress"] { grid-column:1 / -1; }   /* room for the suggestions */

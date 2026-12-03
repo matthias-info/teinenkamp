@@ -8,6 +8,7 @@ import { ALL_FIELDS, INPUT_IDS, LABELS, RESULT_STEP, STEPS, TEXT_IDS, isFieldSho
 import { tenanciesOf } from "../model/tenancy.js";
 import { UNITS } from "../model/units.js";
 import { validate } from "../model/validate.js";
+import { initAddressAutocomplete } from "./address-autocomplete.js";
 import { initDateInputs, monthsBetween } from "./date-input.js";
 import { $, readValues, showStatus } from "./dom.js";
 import { EURO_IDS, applyVisibility, derivePeriodDates, formatEuroInput, syncRadios } from "./form.js";
@@ -324,6 +325,7 @@ export function initWizard() {
   });
   ["periodFrom", "periodTo"].forEach(id => $(id).addEventListener("input", syncBillingMonths));
   initDateInputs();
+  initAddressAutocomplete(["propertyAddress", "landlordAddress"]);
   document.addEventListener("click", event => {
     const link = event.target.closest("[data-focus]");
     if (!link) return;

@@ -71,7 +71,7 @@ export const STEPS = [
   { title: "Wohnungen", intro: "Das Haus, die Mieter und die Wohnflächen der beiden Wohnungen.",
     sections: [
       { legend: "Gebäude", fields: [
-        { id: "propertyAddress", label: "Anschrift des Hauses", isText: true, example: "Musterstraße 1, 12345 Musterstadt", required: true },
+        { id: "propertyAddress", label: "Anschrift des Hauses", isText: true, example: "Musterstraße 1, 12345 Musterstadt", required: true, help: "Adressvorschläge ab 4 Zeichen aus OpenStreetMap (Photon). Dafür wird der getippte Text an photon.komoot.io gesendet; die Eingabe von Hand geht immer." },
       ] },
       { legend: "Mieter", note: "Bei einem Mieterwechsel werden die Namen im Schritt „Mieterwechsel“ erfasst.", fields: [
         { id: "tenantEg", label: "Mieter EG", fullLabel: "Name Mieter EG", isText: true, example: "Erika Mustermann", required: true, show: withoutChange("eg") },
@@ -143,7 +143,7 @@ export const STEPS = [
       ] },
       { legend: "Vermieter", fields: [
         { id: "landlordName", label: "Name", fullLabel: "Name Vermieter", isText: true, example: "Vorname Nachname", required: true },
-        { id: "landlordAddress", label: "Anschrift", fullLabel: "Anschrift Vermieter", isText: true, example: "Musterstraße 1, 12345 Musterstadt", required: true },
+        { id: "landlordAddress", label: "Anschrift", fullLabel: "Anschrift Vermieter", isText: true, example: "Musterstraße 1, 12345 Musterstadt", required: true, help: "Adressvorschläge ab 4 Zeichen aus OpenStreetMap (Photon). Dafür wird der getippte Text an photon.komoot.io gesendet; die Eingabe von Hand geht immer." },
         { id: "landlordContact", label: "Telefon / E-Mail", fullLabel: "Kontakt Vermieter", isText: true, example: "0123 456789 / name@example.de", required: true },
         { id: "landlordIban", label: "IBAN für Nachzahlungen", fullLabel: "IBAN", isText: true, example: "DE00 0000 0000 0000 0000 00", required: true },
       ] },
