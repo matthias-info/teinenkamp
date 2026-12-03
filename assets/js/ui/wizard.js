@@ -284,6 +284,15 @@ function autosave() {
 }
 
 /** Clicking an error message focuses its field (radio groups: the first option). */
+/** Number fields accept only digits, decimal separators, a minus sign and spaces; the caret stays in place. */
+function keepNumeric(input) {
+  const cleaned = input.value.replace(/[^0-9.,\-\s]/g, "");
+  if (cleaned === input.value) return;
+  const caret = input.selectionStart - (input.value.length - cleaned.length);
+  input.value = cleaned;
+  input.setSelectionRange(Math.max(caret, 0), Math.max(caret, 0));
+}
+
 function focusField(id) {
   const input = $(id);
   const target = input.type === "hidden" ? document.querySelector(`input[name="${id}-opt"]`) : input;
@@ -335,6 +344,7 @@ export function initWizard() {
   });
   for (const id of INPUT_IDS) {
     $(id).addEventListener("keydown", event => { if (event.key === "Enter" && step < RESULT_STEP) next(); });
+    if (!TEXT_IDS.has(id)) $(id).addEventListener("input", () => keepNumeric($(id)));   // before the handler below
     $(id).addEventListener("input", () => { applyVisibility(); revalidateLive(); autosave(); });
   }
   // Radio buttons write into their hidden input and trigger the same input handling.
