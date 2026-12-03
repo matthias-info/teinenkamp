@@ -89,11 +89,10 @@ function stepIssues(index, values) {
 /** Status of every step shown in the menu: "ok", "warn" (placeholders left) or "error" (entries missing/invalid). */
 function stepStatuses(n, values) {
   const statuses = STEPS.map((_, i) => {
-    // Only steps that were reached are judged; the current step is being edited right now
-    if (i === n || i > furthest || !isStepActive(i, values)) return { level: "ok", hint: "" };
+    if (i > furthest && i !== n || !isStepActive(i, values)) return { level: "ok", hint: "" };
     const { errors, placeholders } = stepIssues(i, values);
-    // Missing entries are only flagged for steps that were passed, not for the first still-open step
-    if (errors && i < furthest) return { level: "error", hint: "Angaben prüfen" };
+    // Missing entries are only flagged for steps that were passed (not for the step being edited, nor the first open one)
+    if (errors && i < furthest && i !== n) return { level: "error", hint: "Angaben prüfen" };
     if (placeholders) return { level: "warn", hint: placeholders === 1 ? "1 Platzhalter offen" : `${placeholders} Platzhalter offen` };
     return { level: "ok", hint: "" };
   });

@@ -78,6 +78,7 @@ main { min-width:0; display:flex; flex-direction:column; padding:40px clamp(20px
 .stepper li.warn::before, .stepper li.error::before { content:"!"; font-size:15px; }
 .stepper li.warn::before { background:#f2b84b; border-color:#f2b84b; color:#3b2a05; }
 .stepper li.error::before { background:#e5635d; border-color:#e5635d; color:#fff; }
+.stepper li.current.warn::before { border-color:#fff; }   /* the active step stays recognisable (white ring) */
 .stepper li.warn::after, .stepper li.error::after { background:var(--side-line); }
 
 /* Phone-only step line and list (hidden on desktop, where the sidebar lists all steps) */
@@ -278,6 +279,7 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .step-menu .error small { color:#ffb8b3; }
   .step-menu .current { background:rgba(255,255,255,.16); }
   .step-menu .current .no { background:#fff; border-color:#fff; color:var(--side); }
+  .step-menu .current.warn .no { background:#f2b84b; border-color:#fff; color:#3b2a05; }
   .step-menu .locked { color:rgba(255,255,255,.5); cursor:default; }
   .step-menu .locked:hover { background:none; }
   .step-menu .locked .no { border-color:rgba(255,255,255,.3); }
@@ -292,6 +294,7 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .stepper li.current::before { background:#fff; }
   .stepper li.warn::before { content:""; background:#f2b84b; }
   .stepper li.error::before { content:""; background:#e5635d; }
+  .stepper li.current.warn::before { box-shadow:0 0 0 2px #fff; }
   .stepper li::after { display:none; }
   .stepper li .sk, .stepper li .txt, .stepper li .hint { display:none !important; }
   .sk-grid { grid-template-columns:minmax(0, 1fr); }
