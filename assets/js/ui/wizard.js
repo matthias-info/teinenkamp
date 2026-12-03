@@ -21,20 +21,26 @@ let step = 0;
 
 // ---------- Errors ----------
 
-/** Errors of one step: first empty required fields, then the plausibility checks for its fields. */
+/**
+ * Errors of one step: empty required fields, plus the plausibility checks for fields that have a value
+ * (so a wrong entry is reported at once, not only after everything else is filled in).
+ */
 export function stepErrors(index) {
   const values = readValues();
   if (!isStepActive(index, values)) return [];
   const fields = STEPS[index].fields;
-  const errors = fields
+  const empty = fields
     .filter(f => f.required && isFieldShown(f.id, values) && $(f.id).value.trim() === "")
     .map(f => [f.id, `${LABELS[f.id]}: bitte einen Wert eintragen.`]);
-  if (errors.length) return errors;
   const ids = fields.map(f => f.id);
-  return validate(values).filter(([id]) => ids.includes(id));
+  const wrong = validate(values).filter(([id]) => ids.includes(id) && $(id).value.trim() !== "");
+  return [...empty, ...wrong];
 }
 
+let listsEmpty = false;   // true once "Weiter" listed the empty required fields too
+
 function showStepErrors(index, errors, { focus = true } = {}) {
+  listsEmpty = errors.some(([id]) => $(id).value.trim() === "");
   document.querySelectorAll("input.invalid").forEach(input => input.classList.remove("invalid"));
   errors.forEach(([id]) => $(id).classList.add("invalid"));
   const box = $("err" + index);
@@ -52,7 +58,19 @@ function revalidateLive() {
   if (step >= RESULT_STEP) return;
   const box = $("err" + step);
   if (box.hidden && !document.querySelector(`#step${step} input.invalid`)) return;
-  showStepErrors(step, stepErrors(step), { focus: false });
+  const errors = stepErrors(step);
+  // Empty fields only stay listed if "Weiter" listed them; otherwise just the wrong entries
+  showStepErrors(step, listsEmpty ? errors : errors.filter(([id]) => $(id).value.trim() !== ""), { focus: false });
+}
+
+/**
+ * When a field is left (change event), a wrong value is reported right away, e.g. an intermediate meter smaller
+ * than the sum of the hot-water meters. Empty required fields are not reported yet; that happens on "Weiter".
+ */
+function flagFilledFieldErrors() {
+  if (step >= RESULT_STEP || !$("err" + step).hidden) return;
+  const wrong = stepErrors(step).filter(([id]) => $(id).value.trim() !== "");
+  if (wrong.length) showStepErrors(step, wrong, { focus: false });
 }
 
 function firstStepWithErrors() {
@@ -89,7 +107,7 @@ function stepIssues(index, values) {
   const fields = STEPS[index].fields.filter(f => isFieldShown(f.id, values));
   const missing = fields.filter(f => f.required && $(f.id).value.trim() === "").length;
   const errors = stepErrors(index);
-  return { missing, invalid: missing ? [] : errors };
+  return { missing, invalid: errors.filter(([id]) => $(id).value.trim() !== "") };
 }
 
 /** "2 Pflichtfelder offen" */
@@ -355,7 +373,7 @@ export function initWizard() {
     }));
   });
   // "change" also fires after formatEuroInput, so re-check there as well.
-  INPUT_IDS.forEach(id => $(id).addEventListener("change", revalidateLive));
+  INPUT_IDS.forEach(id => $(id).addEventListener("change", () => { revalidateLive(); flagFilledFieldErrors(); }));
   ["electricityTotal", "heatingElectricity", "lightShare"].forEach(id => $(id).addEventListener("input", renderPowerCheck));
   EURO_IDS.forEach(id => $(id).addEventListener("change", () => formatEuroInput(id)));
 
