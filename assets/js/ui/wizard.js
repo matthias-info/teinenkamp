@@ -17,7 +17,6 @@ import { renderResults } from "./results.js";
 import { clearValues, exportValuesToFile, loadValues, readValuesFile, saveValues } from "./storage.js";
 
 let step = 0;
-let judged = 0;     // steps up to here are checked for missing entries (visited steps; everything after loading data)
 
 // ---------- Errors ----------
 
@@ -79,6 +78,11 @@ function updateStepper(n, values) {
 
 // ---------- Step status (menu, progress bar) ----------
 
+/** A step counts as started once one of its fields differs from the default. */
+function started(index) {
+  return STEPS[index].fields.some(f => $(f.id).value !== (f.value ?? ""));
+}
+
 /** Open placeholders, missing required fields and invalid entries of one step (all can occur together). */
 function stepIssues(index, values) {
   const fields = STEPS[index].fields.filter(f => isFieldShown(f.id, values));
@@ -99,16 +103,17 @@ function openHint(missing, placeholders) {
 /**
  * Status of every step shown in the menu:
  * "error" (implausible entries, red), "warn" (required fields or placeholders open, yellow),
- * "complete" (nothing open, green) or "ok" (not judged yet).
+ * "complete" (started and nothing open, green) or "ok" (untouched steps stay neutral).
+ * "Started" is derived from the data (a value differs from its default), so it survives a reload.
  */
 function stepStatuses(n, values) {
   const none = { level: "ok", hint: "", title: "" };
   const issues = STEPS.map((_, i) => stepIssues(i, values));
   const statuses = STEPS.map((_, i) => {
-    if (i > judged && i !== n || !isStepActive(i, values)) return none;
+    if (!started(i) || !isStepActive(i, values)) return none;
     const { placeholders, missing, invalid } = issues[i];
     // The step being edited is not flagged for invalid entries; they are reported when leaving it
-    if (invalid.length && i <= judged && i !== n) {
+    if (invalid.length && i !== n) {
       return { level: "error", hint: invalid.length === 1 ? "1 Angabe prüfen" : `${invalid.length} Angaben prüfen`, title: invalid.map(([, message]) => message).join("\n") };
     }
     if (missing || placeholders) return { level: "warn", hint: openHint(missing, placeholders), title: "" };
@@ -119,7 +124,7 @@ function stepStatuses(n, values) {
   const missing = STEPS.reduce((sum, _, i) => sum + (active(i) ? issues[i].missing : 0), 0);
   const invalid = STEPS.some((_, i) => active(i) && issues[i].invalid.length);
   const open = STEPS.some((_, i) => active(i) && issues[i].placeholders);
-  const resultReached = RESULT_STEP <= judged;
+  const resultReached = STEPS.some((_, i) => i < RESULT_STEP && started(i));   // something was entered
   statuses.push(!resultReached ? none
     : missing || invalid ? { level: invalid && !missing ? "error" : "warn", hint: "Berechnung nicht möglich", title: "Pflichtangaben fehlen oder sind ungültig" }
     : open ? { level: "warn", hint: "PDF wird als Entwurf markiert", title: "" }
@@ -230,7 +235,6 @@ async function resetAll() {
   ALL_FIELDS.forEach(field => { $(field.id).value = field.value ?? ""; });
   TEXT_IDS.forEach(markPlaceholder);
   syncRadios();
-  judged = 0;
   go(0);
 }
 
@@ -257,7 +261,6 @@ export function go(n) {
     if (missing.length) renderMissing(missing);
     else renderResults(computeBuilding(readValues()));
   }
-  judged = Math.max(judged, n);
   renderNav(n, values);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -351,9 +354,8 @@ export function initWizard() {
   ["electricityTotal", "heatingElectricity", "lightShare"].forEach(id => $(id).addEventListener("input", renderPowerCheck));
   EURO_IDS.forEach(id => $(id).addEventListener("change", () => formatEuroInput(id)));
 
-  const hadSavedValues = loadValues();
+  loadValues();
   refreshAfterLoad();
-  judged = hadSavedValues ? RESULT_STEP : 0;
   go(0);
 }
 
@@ -383,7 +385,6 @@ async function importFromFile(file) {
   Object.entries(values).forEach(([id, value]) => { $(id).value = value; });
   refreshAfterLoad();
   saveValues({ silent: true });
-  judged = RESULT_STEP;         // and every step is checked, so the one that blocks is marked
   go(0);
   showStatus("Eingaben aus Datei geladen.");
 }
