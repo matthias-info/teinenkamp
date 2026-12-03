@@ -130,9 +130,7 @@ function pdfButtonsHtml(values) {
 
 function renderNav(n, values) {
   const isResult = n === RESULT_STEP;
-  const resultButtons = `<button id="print">Drucken</button><button class="primary" id="save">Werte speichern</button>`
-    + `<div class="extra pdfs">${isResult ? pdfButtonsHtml(values) : ""}</div>`
-    + `<div class="extra"><button class="link" id="reset">Neu beginnen</button><button class="link" id="clear">Gespeicherte Werte löschen</button></div>`;
+  const resultButtons = `<button id="print">Drucken</button><div class="extra pdfs">${isResult ? pdfButtonsHtml(values) : ""}</div>`;
   const nextButton = `<button class="primary" id="next">${nextActiveStep(n, 1) >= RESULT_STEP ? "Ergebnis berechnen" : "Weiter →"}</button>`;
 
   $("nav").classList.toggle("is-result", isResult);   // result page: bar scrolls with the content
@@ -153,10 +151,7 @@ function renderNav(n, values) {
     };
   });
   on("next", next);
-  on("save", () => saveValues());
   on("print", () => window.print());
-  on("clear", clearValues);
-  on("reset", resetAll);
 }
 
 function resetAll() {
@@ -227,6 +222,10 @@ export function initWizard() {
     const button = event.target.closest("button[data-i]");
     if (button) navigateTo(+button.dataset.i);
   });
+  // Data actions live in the side menu, so values can be saved at any step
+  $("act-save").addEventListener("click", () => { saveValues(); closeStepMenu(); });
+  $("act-clear").addEventListener("click", () => { clearValues(); closeStepMenu(); });
+  $("act-reset").addEventListener("click", () => { closeStepMenu(); resetAll(); });
   $("step-toggle").addEventListener("click", () => {
     const open = $("step-menu").hidden;
     $("step-menu").hidden = !open;

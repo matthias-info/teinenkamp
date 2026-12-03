@@ -38,6 +38,13 @@ main { min-width:0; display:flex; flex-direction:column; padding:40px clamp(20px
 .brand-icon { flex:none; width:38px; height:38px; }
 .brand h1 { margin:0; font-size:16px; line-height:1.25; font-weight:700; }
 .brand p { margin:3px 0 0; font-size:13px; color:var(--side-muted); }
+.side-actions { margin-bottom:20px; padding-top:16px; border-top:1px solid rgba(255,255,255,.12); }
+.side-title { margin:0 0 6px 12px; font-size:13px; font-weight:700; color:var(--side-muted); }
+.side-actions button { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; min-height:40px; padding:0 12px; border:0; border-radius:var(--radius-sm);
+  background:none; color:var(--side-ink); font-size:14.5px; font-weight:600; text-align:left; }
+.side-actions button:hover { background:rgba(255,255,255,.1); }
+.side-actions svg { flex:none; opacity:.85; }
+.side-hint { margin:8px 12px 0; font-size:12.5px; line-height:1.4; color:var(--side-muted); }
 .side-foot { margin-top:auto; padding-top:20px; border-top:1px solid rgba(255,255,255,.12); font-size:13px; line-height:1.55; color:var(--side-muted); }
 .side-foot p { margin:0; }
 
@@ -225,6 +232,9 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .app { display:block; }
   .sidebar { position:static; height:auto; padding:calc(16px + env(safe-area-inset-top)) calc(16px + env(safe-area-inset-right)) 12px calc(16px + env(safe-area-inset-left)); }
   .brand p, .side-foot { display:none; }
+  .side-actions { display:none; order:1; margin:0 0 8px; padding-top:8px; }
+  .step-menu:not([hidden]) ~ .side-actions { display:block; }
+  .sidebar nav { order:2; }
   .brand h1 { font-size:15px; }
   .brand-icon { width:32px; height:32px; }
   .step-toggle { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:40px; margin-top:10px; padding:0 2px; border:0; border-radius:0; background:none; color:#fff; font-size:15px; font-weight:700; text-align:left; }
@@ -268,7 +278,6 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .wizard-nav.is-result .extra.pdfs { grid-column:1 / -1; flex-direction:column; padding:18px 16px; gap:10px; }
   .wizard-nav.is-result .extra.pdfs::before { flex-basis:auto; }
   .wizard-nav.is-result .extra.pdfs button { width:100%; flex:none; }
-  .wizard-nav.is-result > button.primary { grid-column:1 / -1; }
   .wizard-nav.is-result .extra:not(.pdfs) { grid-column:1 / -1; }
   .status { right:14px; left:14px; bottom:calc(84px + env(safe-area-inset-bottom)); text-align:center; }
   .payments li { flex-direction:column; align-items:flex-start; gap:6px; }
