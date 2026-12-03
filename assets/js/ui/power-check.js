@@ -15,24 +15,29 @@ export function renderPowerCheck() {
   }
 
   const p = limitHeatingPower(v);
+  const kwh = (value, digits = 1) => `${fmtNum(value, digits)} kWh`;
+  const light = v.electricityTotal - p.heatKwh;
   const rows = [
-    ["Zähler Allgemeinstrom (gemessen)", `${fmtNum(v.electricityTotal, 1)} kWh`],
-    [`− Mindestanteil Beleuchtung ${fmtNum(v.lightShare, 0)} %`, `${fmtNum(v.electricityTotal - p.heatCap, 1)} kWh`],
-    ["= Obergrenze Heizungsstrom", `${fmtNum(p.heatCap, 1)} kWh`],
-    ["Heizungsstrom laut App", `${fmtNum(v.heatingElectricity, 1)} kWh`],
-    ["Korrekturquote App-Wert", p.heatCorrected ? `<strong>${fmtPct(p.heatFactor)}</strong>` : "keine Korrektur (100 %)"],
-    ["Heizungsstrom in der Abrechnung", `<strong>${fmtNum(p.heatKwh, 1)} kWh</strong>`],
-    ["Beleuchtung (50/50)", `${fmtNum(v.electricityTotal - p.heatKwh, 1)} kWh`],
+    ["Zähler Allgemeinstrom", kwh(v.electricityTotal)],
+    [`Mindestanteil Beleuchtung (${fmtNum(v.lightShare, 0)} %)`, kwh(v.electricityTotal - p.heatCap)],
+    ["Obergrenze Heizungsstrom", kwh(p.heatCap)],
+    ["Heizungsstrom laut App", kwh(v.heatingElectricity)],
+    ["Heizungsstrom in der Abrechnung", kwh(p.heatKwh)],
+    ["Beleuchtung (Rest, 50/50)", kwh(light)],
   ].map(([label, value]) => `<tr><td>${label}</td><td>${value}</td></tr>`).join("");
 
-  box.className = p.heatCorrected ? "calc warn" : "calc";
+  const summary = p.heatCorrected
+    ? `Der App-Wert (${kwh(v.heatingElectricity)}) liegt über der Obergrenze von ${kwh(p.heatCap)}. Abgerechnet werden ${kwh(p.heatKwh)} (${fmtPct(p.heatFactor)} des App-Werts).`
+    : `Heizungsstrom ${kwh(p.heatKwh)}, Beleuchtung ${kwh(light)}. Der App-Wert liegt im Rahmen des Zählers.`;
+
+  box.className = p.heatCorrected ? "calc corrected" : "calc";
   box.innerHTML = `
-    <h3>${p.heatCorrected ? "<strong>App-Wert liegt über dem Zähler – wird korrigiert</strong>" : "Plausibilitätsprüfung Heizungsstrom"}</h3>
-    <table><tbody>${rows}</tbody></table>
-    <p class="note">Herleitung des Standardwerts 10 %: Beleuchtung sind 4 Lampen und die Hausbeleuchtung, alles über Bewegungsmelder.
-    LED-Lampen (ca. 8–10 W) mit wenigen Minuten Einschaltzeit pro Tag kommen auf rund 5–8 kWh im Jahr, der Standby
-    der Bewegungsmelder (ca. 0,1–0,3 W je Melder) auf rund 5–10 kWh. Zusammen etwa 10–18 kWh, das sind bei rund
-    190 kWh Jahresverbrauch ca. 10 %. Die App misst den Heizungsstrom nicht, sondern schätzt ihn aus Leistungsdaten;
-    der geeichte Zähler hat Vorrang. Liegt der App-Wert über der Obergrenze, wird er auf die Obergrenze gekürzt
-    (Korrekturquote = Obergrenze ÷ App-Wert), sonst unverändert übernommen.</p>`;
+    <p class="summary">${summary}</p>
+    <details>
+      <summary>Berechnung ansehen</summary>
+      <table><tbody>${rows}</tbody></table>
+      <p class="note">Die App schätzt den Heizungsstrom aus Leistungsdaten, der geeichte Zähler hat Vorrang. Von dessen Wert bleibt
+      mindestens der Anteil für die Beleuchtung (Standard 10 %: wenige LED-Lampen und Bewegungsmelder, rund 10–18 kWh im Jahr).
+      Liegt der App-Wert über dem Rest, wird er auf diese Obergrenze gekürzt, sonst unverändert übernommen.</p>
+    </details>`;
 }
