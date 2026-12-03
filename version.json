@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.02.2141-38006b64",
-  "hash": "38006b64",
+  "version": "2026.12.03.0724-31f01fc7",
+  "hash": "31f01fc7",
   "files": [
     "assets/js/lib/dates.js",
     "assets/js/lib/format.js",
@@ -22,6 +22,7 @@
     "assets/js/ui/results.js",
     "assets/js/ui/storage.js",
     "assets/js/ui/touch.js",
+    "assets/js/ui/update.js",
     "assets/js/ui/wizard.js"
   ]
 }

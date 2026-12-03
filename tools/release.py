@@ -1,28 +1,49 @@
 #!/usr/bin/env python3
-"""Writes version.json (cache-busting version + module list).
+"""Stamps a content-based version into rechner.html and writes version.json.
 
-The version is derived from the content of rechner.html and everything under assets/,
-so it only changes when the app actually changes. Run it before every commit
-(the git pre-commit hook in tools/pre-commit does this automatically).
+The block between the VERSIONED markers in rechner.html (stylesheet, import map, module preloads,
+entry script) is generated here, so the browser discovers every file immediately and fetches them
+in parallel, each URL carrying ?v=<version> to defeat stale caches.
+
+The version derives from the content of rechner.html (without the generated block) and assets/, so it
+only changes when the app really changes. Run before every commit; tools/pre-commit does it for you.
 """
-import hashlib, json, pathlib, datetime
+import hashlib, json, pathlib, re, datetime
 
 root = pathlib.Path(__file__).resolve().parent.parent
+html_path = root / "rechner.html"
+version_path = root / "version.json"
+BLOCK = re.compile(r"(<!-- BEGIN VERSIONED.*?-->\n).*?(<!-- END VERSIONED -->)", re.S)
+
+html = html_path.read_text(encoding="utf-8")
+assert BLOCK.search(html), "markers missing in rechner.html"
+
 files = sorted(p for p in (root / "assets").rglob("*") if p.is_file())
 digest = hashlib.sha1()
-for path in [root / "rechner.html", *files]:
+digest.update(BLOCK.sub(r"\1\2", html).encode())          # page without the generated block
+for path in files:
     digest.update(path.relative_to(root).as_posix().encode())
     digest.update(path.read_bytes())
+hash8 = digest.hexdigest()[:8]
 
 modules = [p.relative_to(root).as_posix() for p in files if p.suffix == ".js"]
-version_file = root / "version.json"
-
-old = json.loads(version_file.read_text()) if version_file.exists() else {}
-hash8 = digest.hexdigest()[:8]
+old = json.loads(version_path.read_text()) if version_path.exists() else {}
 if old.get("hash") == hash8:
-    print("version unchanged:", old["version"])
+    version = old["version"]
+    print("version unchanged:", version)
 else:
-    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y.%m.%d.%H%M")
-    data = {"version": f"{stamp}-{hash8}", "hash": hash8, "files": modules}
-    version_file.write_text(json.dumps(data, indent=2) + "\n")
-    print("new version:", data["version"])
+    version = datetime.datetime.now(datetime.timezone.utc).strftime("%Y.%m.%d.%H%M") + "-" + hash8
+    version_path.write_text(json.dumps({"version": version, "hash": hash8, "files": modules}, indent=2) + "\n")
+    print("new version:", version)
+
+q = "?v=" + version
+imports = {"./" + m: "./" + m + q for m in modules}
+block = "\n".join([
+    f'<meta name="app-version" content="{version}">',
+    f'<link rel="stylesheet" href="assets/css/rechner.css{q}">',
+    '<script type="importmap">' + json.dumps({"imports": imports}, indent=1) + "</script>",
+    # pdf/ is loaded on demand (dynamic import), so it is not preloaded
+    *[f'<link rel="modulepreload" href="{m}{q}">' for m in modules if "/pdf/" not in m],
+    f'<script type="module" src="assets/js/main.js{q}"></script>',
+]) + "\n"
+html_path.write_text(BLOCK.sub(lambda m: m.group(1) + block + m.group(2), html), encoding="utf-8")

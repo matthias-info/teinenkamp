@@ -8,9 +8,8 @@ import { ALL_FIELDS, INPUT_IDS, LABELS, RESULT_STEP, STEPS, TEXT_IDS, isFieldSho
 import { tenanciesOf } from "../model/tenancy.js";
 import { UNITS } from "../model/units.js";
 import { validate } from "../model/validate.js";
-import { exportPdf } from "../pdf/export.js";
 import { initDateInputs, monthsBetween } from "./date-input.js";
-import { $, readValues } from "./dom.js";
+import { $, readValues, showStatus } from "./dom.js";
 import { EURO_IDS, applyVisibility, derivePeriodDates, formatEuroInput, markPlaceholder, syncRadios } from "./form.js";
 import { renderPowerCheck } from "./power-check.js";
 import { renderResults } from "./results.js";
@@ -145,8 +144,11 @@ function renderNav(n, values) {
   const on = (id, handler) => { if ($(id)) $(id).onclick = handler; };
   on("back", () => go(nextActiveStep(n, -1)));
   document.querySelectorAll("#nav [data-pdf]").forEach(button => {
-    button.onclick = () => {
+    button.onclick = async () => {
       const [unit, index] = button.dataset.pdf.split(":");
+      showStatus("PDF wird erstellt …");
+      // The PDF code (and jsPDF) is only loaded when it is needed
+      const { exportPdf } = await import("../pdf/export.js");
       exportPdf(unit, +index);
     };
   });
