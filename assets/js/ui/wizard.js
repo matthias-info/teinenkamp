@@ -269,6 +269,8 @@ export function go(n) {
   applyVisibility();
   const values = readValues();
   updateStepper(n, values);
+  // Wrong values already in the step (loaded data, edited earlier) are marked on arrival, not only after the next edit
+  if (n < RESULT_STEP) showStepErrors(n, stepErrors(n).filter(([id]) => $(id).value.trim() !== ""), { focus: false });
   if (n === RESULT_STEP) {
     const missing = STEPS.flatMap((_, i) => stepErrors(i).map(([id, message]) => ({ step: i, id, message })));
     if (missing.length) renderMissing(missing);
