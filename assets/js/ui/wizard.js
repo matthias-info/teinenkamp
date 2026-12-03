@@ -17,7 +17,8 @@ import { renderResults } from "./results.js";
 import { clearValues, exportValuesToFile, loadValues, readValuesFile, saveValues } from "./storage.js";
 
 let step = 0;
-let furthest = 0;   // furthest step reached so far; the menu can jump to any step up to here
+let furthest = 0;   // furthest step the menu may jump to (reached so far, or unlocked by complete loaded data)
+let judged = 0;     // steps up to here are checked for missing entries (visited steps; everything after loading data)
 
 // ---------- Errors ----------
 
@@ -83,23 +84,30 @@ function updateStepper(n, values) {
 function stepIssues(index, values) {
   const placeholders = STEPS[index].fields
     .filter(f => f.isText && isFieldShown(f.id, values) && isPlaceholder($(f.id).value)).length;
-  return { errors: stepErrors(index).length, placeholders };
+  return { errors: stepErrors(index), placeholders };
 }
 
-/** Status of every step shown in the menu: "ok", "warn" (placeholders left) or "error" (entries missing/invalid). */
+/**
+ * Status of every step shown in the menu:
+ * "error" (entries missing/invalid), "warn" (placeholders left), "complete" (nothing open) or "ok" (not judged yet).
+ */
 function stepStatuses(n, values) {
+  const none = { level: "ok", hint: "", title: "" };
   const statuses = STEPS.map((_, i) => {
-    if (i > furthest && i !== n || !isStepActive(i, values)) return { level: "ok", hint: "" };
+    if (i > furthest && i !== n || !isStepActive(i, values)) return none;
     const { errors, placeholders } = stepIssues(i, values);
-    // Missing entries are only flagged for steps that were passed (not for the step being edited, nor the first open one)
-    if (errors && i < furthest && i !== n) return { level: "error", hint: "Angaben prüfen" };
-    if (placeholders) return { level: "warn", hint: placeholders === 1 ? "1 Platzhalter offen" : `${placeholders} Platzhalter offen` };
-    return { level: "ok", hint: "" };
+    // The step being edited is not flagged for missing entries; they are reported when leaving it
+    if (errors.length && i <= judged && i !== n) {
+      return { level: "error", hint: errors.length === 1 ? "1 Angabe prüfen" : `${errors.length} Angaben prüfen`, title: errors.map(([, message]) => message).join("\n") };
+    }
+    if (placeholders) return { level: "warn", hint: placeholders === 1 ? "1 Platzhalter offen" : `${placeholders} Platzhalter offen`, title: "" };
+    return errors.length || i === n ? none : { level: "complete", hint: "", title: "" };
   });
   // The result: placeholders anywhere mean the PDF is marked as a draft
   const open = STEPS.some((_, i) => i < RESULT_STEP && isStepActive(i, values) && stepIssues(i, values).placeholders);
   const resultReached = RESULT_STEP <= furthest;
-  statuses.push(open && resultReached ? { level: "warn", hint: "PDF wird als Entwurf markiert" } : { level: "ok", hint: "" });
+  statuses.push(open && resultReached ? { level: "warn", hint: "PDF wird als Entwurf markiert", title: "" }
+    : resultReached && RESULT_STEP !== n ? { level: "complete", hint: "", title: "" } : none);
   return statuses;
 }
 
@@ -108,9 +116,9 @@ function renderStepStates(n, values) {
   const statuses = stepStatuses(n, values);
   document.querySelectorAll("#stepper li").forEach((li, i) => {
     const state = i < n ? "done" : i === n ? (n === RESULT_STEP ? "finished" : "current") : i <= furthest ? "reached" : "";
-    const { level, hint } = statuses[i];
+    const { level, hint, title } = statuses[i];
     li.className = level === "ok" ? state : `${state} ${level}`;
-    li.title = hint;
+    li.title = title || hint;
     li.querySelector(".hint").textContent = hint;
     if (i === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
   });
@@ -127,9 +135,9 @@ function renderStepMenu(n, values, statuses) {
     position++;
     if (i === n) current = position;
     const state = i < n ? "done" : i === n ? "current" : i <= furthest ? "reached" : "locked";
-    const { level, hint } = statuses[i];
-    const mark = level !== "ok" ? "!" : state === "done" ? "✓" : position;
-    return `<li><button type="button" class="${state} ${level}" data-i="${i}"${state === "locked" ? " disabled" : ""}>`
+    const { level, hint, title: tip } = statuses[i];
+    const mark = level === "warn" || level === "error" ? "!" : level === "complete" || state === "done" ? "✓" : position;
+    return `<li><button type="button" class="${state} ${level}" data-i="${i}"${state === "locked" ? " disabled" : ""}${tip ? ` title="${escapeHtml(tip)}"` : ""}>`
       + `<span class="no">${mark}</span><span class="txt">${escapeHtml(title)}${hint ? `<small>${escapeHtml(hint)}</small>` : ""}</span></button></li>`;
   }).join("");
   $("step-toggle-label").textContent = `Schritt ${current} von ${total} · ${titles[n]}`;
@@ -151,7 +159,10 @@ let statusTimer;
 /** Keeps the step states live while typing (placeholder filled in, required entry cleared, ...). */
 function scheduleStatusRefresh() {
   clearTimeout(statusTimer);
-  statusTimer = setTimeout(() => renderStepStates(step, readValues()), 200);
+  statusTimer = setTimeout(() => {
+    furthest = Math.max(furthest, reachableStep());   // entries completed while typing unlock the next steps
+    renderStepStates(step, readValues());
+  }, 200);
 }
 
 function closeStepMenu() {
@@ -162,7 +173,14 @@ function closeStepMenu() {
 /** Menu and step list: back to any earlier step, or forward to a step reached before (steps in between must be valid). */
 function navigateTo(target) {
   closeStepMenu();
-  if (target === step || target > furthest || !isStepActive(target, readValues())) return;
+  if (!isStepActive(target, readValues())) return;
+  // A step beyond the unlocked range leads to the step that blocks it, with its missing entries shown
+  const blocked = target > furthest;
+  if (blocked) target = furthest;
+  if (target === step) {
+    if (step < RESULT_STEP) showStepErrors(step, stepErrors(step));
+    return;
+  }
   if (target < step) { go(target); return; }
   for (let i = step; i < target; i++) {
     const errors = stepErrors(i);
@@ -170,6 +188,7 @@ function navigateTo(target) {
   }
   saveValues({ silent: true });
   go(target);
+  if (blocked && target < RESULT_STEP) showStepErrors(target, stepErrors(target), { focus: false });
 }
 
 /** One PDF button per tenancy (EG and OG, or every tenant after a change). */
@@ -216,6 +235,7 @@ async function resetAll() {
   TEXT_IDS.forEach(markPlaceholder);
   syncRadios();
   furthest = 0;
+  judged = 0;
   go(0);
 }
 
@@ -223,6 +243,7 @@ async function resetAll() {
 export function go(n) {
   step = n;
   applyVisibility();
+  furthest = Math.max(furthest, reachableStep());   // complete entries unlock further steps
   const values = readValues();
   updateStepper(n, values);
   if (n === RESULT_STEP) {
@@ -235,6 +256,7 @@ export function go(n) {
     renderResults(computeBuilding(readValues()));
   }
   furthest = Math.max(furthest, n);
+  judged = Math.max(judged, n);
   renderNav(n, values);
   window.scrollTo({ top: 0, behavior: "smooth" });
 }
@@ -327,9 +349,10 @@ export function initWizard() {
   ["electricityTotal", "heatingElectricity", "lightShare"].forEach(id => $(id).addEventListener("input", renderPowerCheck));
   EURO_IDS.forEach(id => $(id).addEventListener("change", () => formatEuroInput(id)));
 
-  loadValues();
+  const hadSavedValues = loadValues();
   refreshAfterLoad();
   furthest = reachableStep();   // saved data that is complete unlocks the menu up to that step
+  judged = hadSavedValues ? RESULT_STEP : 0;
   go(0);
 }
 
@@ -360,6 +383,7 @@ async function importFromFile(file) {
   refreshAfterLoad();
   saveValues({ silent: true });
   furthest = reachableStep();   // the menu follows the loaded data: complete data unlocks up to the result
+  judged = RESULT_STEP;         // and every step is checked, so the one that blocks is marked
   go(0);
   showStatus("Eingaben aus Datei geladen.");
 }

@@ -61,11 +61,12 @@ main { min-width:0; display:flex; flex-direction:column; padding:40px clamp(20px
 .stepper li:last-child::after { display:none; }
 .stepper li.done { color:#fff; cursor:pointer; }
 .stepper li.done:hover { background:rgba(255,255,255,.07); }
-.stepper li.done::before, .stepper li.finished::before { content:"✓"; background:#3f9d86; border-color:#3f9d86; color:#fff; }
-.stepper li.done::after { background:#3f9d86; }
+.stepper li.done::before, .stepper li.finished::before, .stepper li.complete::before { content:"✓"; background:#3f9d86; border-color:#3f9d86; color:#fff; }
+.stepper li.done::after, .stepper li.complete::after { background:#3f9d86; }
 .stepper li.reached { color:#fff; cursor:pointer; }
 .stepper li.reached:hover { background:rgba(255,255,255,.07); }
 .stepper li.reached::before { border-color:#fff; color:#fff; }
+.stepper li.reached.complete::before { border-color:#3f9d86; }
 .stepper li.current { background:rgba(255,255,255,.12); color:#fff; }
 .stepper li.current::before { background:#fff; border-color:#fff; color:var(--side); }
 .stepper li.finished { color:#fff; }
@@ -270,7 +271,7 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .step-menu button { display:flex; align-items:center; justify-content:flex-start; gap:12px; width:100%; min-height:48px; padding:4px 10px; border:0; border-radius:8px; background:none; color:#fff; font-size:15px; font-weight:600; text-align:left; }
   .step-menu button:hover { background:rgba(255,255,255,.1); }
   .step-menu .no { flex:none; display:grid; place-items:center; width:26px; height:26px; border-radius:50%; border:2px solid rgba(255,255,255,.6); font-size:12px; font-weight:700; }
-  .step-menu .done .no { background:#3f9d86; border-color:#3f9d86; }
+  .step-menu .done .no, .step-menu .complete .no { background:#3f9d86; border-color:#3f9d86; }
   .step-menu .txt { display:flex; flex-direction:column; line-height:1.25; }
   .step-menu small { margin-top:1px; font-size:12.5px; font-weight:500; }
   .step-menu .warn .no { background:#f2b84b; border-color:#f2b84b; color:#3b2a05; }
@@ -289,8 +290,9 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   .stepper li, .stepper li.current, .stepper li.reached:hover, .stepper li.done:hover { display:block; flex:1 1 0; min-height:0; height:26px; padding:0; background:none; font-size:0; border-radius:0; }
   .stepper li::before, .stepper li.done::before, .stepper li.finished::before, .stepper li.reached::before, .stepper li.current::before {
     content:""; left:0; right:0; top:10px; width:auto; height:6px; margin:0; border:0; border-radius:3px; background:rgba(255,255,255,.28); }
-  .stepper li.done::before, .stepper li.finished::before { background:#3f9d86; }
+  .stepper li.done::before, .stepper li.finished::before, .stepper li.complete::before { background:#3f9d86; }
   .stepper li.reached::before { background:rgba(255,255,255,.65); }
+  .stepper li.reached.complete::before { background:#3f9d86; }
   .stepper li.current::before { background:#fff; }
   .stepper li.warn::before { content:""; background:#f2b84b; }
   .stepper li.error::before { content:""; background:#e5635d; }

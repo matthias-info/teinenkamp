@@ -10,15 +10,18 @@ export function saveValues({ silent = false } = {}) {
   if (!silent) showStatus("Lokal im Browser gespeichert.");
 }
 
+/** Applies saved values to the form; returns true if there were any. */
 export function loadValues() {
   const saved = localStorage.getItem(STORAGE_KEY);
-  if (!saved) return;
+  if (!saved) return false;
   try {
     const data = JSON.parse(saved);
     INPUT_IDS.forEach(id => { if (id in data) $(id).value = data[id]; });
     showStatus("Gespeicherte Werte geladen.");
+    return true;
   } catch {
     localStorage.removeItem(STORAGE_KEY);
+    return false;
   }
 }
 
