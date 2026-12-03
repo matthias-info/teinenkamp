@@ -80,7 +80,8 @@ function revalidateLive() {
  */
 function flagFilledFieldErrors() {
   if (step >= RESULT_STEP || showsErrors()) return;
-  const wrong = stepErrors(step).filter(([id]) => $(id).value.trim() !== "");
+  // An IBAN that is still being typed is not wrong yet; it is checked when the field is left
+  const wrong = stepErrors(step).filter(([id]) => $(id).value.trim() !== "" && !(id === "landlordIban" && document.activeElement === $(id)));
   if (wrong.length) showStepErrors(step, wrong, { focus: false });
 }
 

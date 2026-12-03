@@ -17,7 +17,24 @@ export function validate(values) {
     ...periodErrors(values, from, to),
     ...tenantChangeErrors(values, from, to),
     ...costErrors(values),
+    ...ibanErrors(values),
   ];
+}
+
+/** ISO 13616 check: country code, check digits, length (22 for Germany) and the mod-97 checksum. */
+export function isValidIban(text) {
+  const iban = String(text).replace(/\s/g, "").toUpperCase();
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
+  if (iban.startsWith("DE") && iban.length !== 22) return false;
+  const digits = (iban.slice(4) + iban.slice(0, 4)).replace(/[A-Z]/g, c => c.charCodeAt(0) - 55);
+  let remainder = 0;
+  for (const digit of digits) remainder = (remainder * 10 + Number(digit)) % 97;
+  return remainder === 1;
+}
+
+function ibanErrors(v) {
+  if (!v.landlordIban || isValidIban(v.landlordIban)) return [];
+  return [["landlordIban", "Diese IBAN ist ungültig. Bitte Länge und Ziffern prüfen (Prüfsumme stimmt nicht)."]];
 }
 
 function numberFormatErrors(v) {
