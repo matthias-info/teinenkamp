@@ -324,6 +324,22 @@ function keepNumeric(input) {
   input.setSelectionRange(Math.max(caret, 0), Math.max(caret, 0));
 }
 
+/** IBAN as typed or pasted: capital letters, groups of four ("DE89 3704 0044 0532 0130 00"); the caret stays put. */
+export function formatIban(text) {
+  return text.replace(/[^0-9a-z]/gi, "").toUpperCase().slice(0, 34).replace(/(.{4})(?=.)/g, "$1 ");
+}
+
+function keepIbanFormat(input) {
+  const caret = input.selectionStart ?? input.value.length;
+  const significant = input.value.slice(0, caret).replace(/[^0-9a-z]/gi, "").length;   // characters before the caret
+  const formatted = formatIban(input.value);
+  if (formatted === input.value) return;
+  input.value = formatted;
+  let position = 0, seen = 0;
+  while (position < formatted.length && seen < significant) if (formatted[position++] !== " ") seen++;
+  input.setSelectionRange(position, position);
+}
+
 function focusField(id) {
   const input = $(id);
   const target = input.type === "hidden" ? document.querySelector(`input[name="${id}-opt"]`) : input;
@@ -375,7 +391,8 @@ export function initWizard() {
   });
   for (const id of INPUT_IDS) {
     $(id).addEventListener("keydown", event => { if (event.key === "Enter" && step < RESULT_STEP) next(); });
-    if (!TEXT_IDS.has(id)) $(id).addEventListener("input", () => keepNumeric($(id)));   // before the handler below
+    if (!TEXT_IDS.has(id)) $(id).addEventListener("input", () => keepNumeric($(id)));
+    if (id === "landlordIban") $(id).addEventListener("input", () => keepIbanFormat($(id)));   // before the handler below
     $(id).addEventListener("input", () => { applyVisibility(); revalidateLive(); autosave(); });
   }
   // Radio buttons write into their hidden input and trigger the same input handling.
