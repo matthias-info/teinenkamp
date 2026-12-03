@@ -192,6 +192,20 @@ input.date { padding-right:46px; }
 .update-banner button { min-height:36px; padding:0 14px; background:#fff; color:var(--side); border-color:#fff; }
 .update-banner button:hover { background:var(--accent-soft); }
 
+/* ---------- Confirmation dialog ---------- */
+dialog.confirm { width:calc(100% - 32px); max-width:420px; padding:0; border:0; border-radius:14px; background:var(--panel); color:var(--ink); box-shadow:0 24px 70px rgba(10,30,24,.35); animation:rise .2s ease-out; }
+dialog.confirm::backdrop { background:rgba(16,41,31,.55); backdrop-filter:blur(3px); }
+dialog.confirm form { padding:24px 24px 20px; }
+dialog.confirm h2 { margin:0 0 8px; font-size:19px; }
+dialog.confirm p { margin:0 0 22px; color:var(--muted); overflow-wrap:anywhere; }
+dialog.confirm .actions { display:flex; justify-content:flex-end; gap:10px; }
+button.danger { background:var(--pay); border-color:var(--pay); color:#fff; }
+button.danger:hover { background:#852525; border-color:#852525; }
+@media (max-width:560px) {
+  dialog.confirm { margin-bottom:max(16px, env(safe-area-inset-bottom)); }
+  dialog.confirm .actions button { flex:1; }
+}
+
 /* ---------- Result page ---------- */
 #results h2 { font-size:25px; line-height:1.2; margin:0 0 6px; }
 #results h3 { margin:30px 0 12px; font-size:17px; font-weight:700; color:var(--ink); }

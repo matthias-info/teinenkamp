@@ -11,6 +11,7 @@ import { validate } from "../model/validate.js";
 import { initDateInputs, monthsBetween } from "./date-input.js";
 import { $, readValues, showStatus } from "./dom.js";
 import { EURO_IDS, applyVisibility, derivePeriodDates, formatEuroInput, markPlaceholder, syncRadios } from "./form.js";
+import { confirmDialog } from "./confirm.js";
 import { renderPowerCheck } from "./power-check.js";
 import { renderResults } from "./results.js";
 import { clearValues, exportValuesToFile, loadValues, readValuesFile, saveValues } from "./storage.js";
@@ -154,8 +155,12 @@ function renderNav(n, values) {
   on("print", () => window.print());
 }
 
-function resetAll() {
-  if (!confirm("Alle Eingaben zurücksetzen und neu beginnen?")) return;
+async function resetAll() {
+  const confirmed = await confirmDialog({
+    title: "Neu beginnen?", message: "Alle Eingaben werden zurückgesetzt. Das lässt sich nicht rückgängig machen.",
+    confirmLabel: "Zurücksetzen", danger: true,
+  });
+  if (!confirmed) return;
   ALL_FIELDS.forEach(field => { $(field.id).value = field.value ?? ""; });
   TEXT_IDS.forEach(markPlaceholder);
   syncRadios();
@@ -291,7 +296,11 @@ async function importFromFile(file) {
     showStatus(error.message);
     return;
   }
-  if (!confirm("Die aktuellen Eingaben werden durch die Datei ersetzt. Fortfahren?")) return;
+  const confirmed = await confirmDialog({
+    title: "Eingaben aus Datei laden?", message: `Die aktuellen Eingaben werden durch den Inhalt von „${file.name}“ ersetzt.`,
+    confirmLabel: "Laden",
+  });
+  if (!confirmed) return;
   Object.entries(values).forEach(([id, value]) => { $(id).value = value; });
   refreshAfterLoad();
   saveValues({ silent: true });

@@ -1,6 +1,6 @@
 {
-  "version": "2026.12.03.0727-9ddac4bb",
-  "hash": "9ddac4bb",
+  "version": "2026.12.03.0730-5bd5f4ac",
+  "hash": "5bd5f4ac",
   "files": [
     "assets/js/lib/dates.js",
     "assets/js/lib/format.js",
@@ -15,6 +15,7 @@
     "assets/js/pdf/loader.js",
     "assets/js/pdf/statement.js",
     "assets/js/pdf/writer.js",
+    "assets/js/ui/confirm.js",
     "assets/js/ui/date-input.js",
     "assets/js/ui/dom.js",
     "assets/js/ui/form.js",
