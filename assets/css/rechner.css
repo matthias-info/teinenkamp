@@ -333,3 +333,8 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
   body { background:#fff; }
   .panel, details.card, .payments li { box-shadow:none; }
 }
+
+/* Result page while required entries are missing (yellow like the menu, not an error) */
+.errors.missing { background:#fdf5e1; border-color:#e6cf8f; color:#6b4e0a; margin-top:16px; }
+.errors.missing p { margin:0 0 8px; }
+.errors.missing ul { margin:0; padding-left:18px; }
