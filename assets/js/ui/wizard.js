@@ -136,7 +136,7 @@ function stepStatuses(n, values) {
 function renderStepStates(n, values) {
   const statuses = stepStatuses(n, values);
   document.querySelectorAll("#stepper li").forEach((li, i) => {
-    const state = i < n ? "done" : i === n ? (n === RESULT_STEP ? "finished" : "current") : "reached";
+    const state = i === n ? (n === RESULT_STEP ? "finished" : "current") : "reached";
     const { level, hint, title } = statuses[i];
     li.className = level === "ok" ? state : `${state} ${level}`;
     li.title = title || hint;
@@ -155,9 +155,9 @@ function renderStepMenu(n, values, statuses) {
     if (!isStepActive(i, values)) return "";
     position++;
     if (i === n) current = position;
-    const state = i < n ? "done" : i === n ? "current" : "reached";
+    const state = i === n ? "current" : "reached";
     const { level, hint, title: tip } = statuses[i];
-    const mark = level === "warn" || level === "error" ? "!" : level === "complete" || state === "done" ? "✓" : position;
+    const mark = level === "warn" || level === "error" ? "!" : level === "complete" ? "✓" : position;
     return `<li><button type="button" class="${state} ${level}" data-i="${i}"${state === "locked" ? " disabled" : ""}${tip ? ` title="${escapeHtml(tip)}"` : ""}>`
       + `<span class="no">${mark}</span><span class="txt">${escapeHtml(title)}${hint ? `<small>${escapeHtml(hint)}</small>` : ""}</span></button></li>`;
   }).join("");
