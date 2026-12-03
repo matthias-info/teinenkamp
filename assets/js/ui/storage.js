@@ -27,7 +27,7 @@ export function loadValues() {
 
 export function clearValues() {
   localStorage.removeItem(STORAGE_KEY);
-  showStatus("Gespeicherte Werte gelöscht.");
+  showStatus("Neu begonnen – alle Eingaben gelöscht.");
 }
 
 // ---------- Backup file (export / import) ----------

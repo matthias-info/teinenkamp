@@ -228,13 +228,14 @@ function renderNav(n, values) {
 
 async function resetAll() {
   const confirmed = await confirmDialog({
-    title: "Neu beginnen?", message: "Alle Eingaben werden zurückgesetzt. Das lässt sich nicht rückgängig machen.",
+    title: "Neu beginnen?", message: "Alle Eingaben werden gelöscht, auch die im Browser gespeicherten. Das lässt sich nicht rückgängig machen. Zum Aufheben vorher „Als Datei sichern“.",
     confirmLabel: "Zurücksetzen", danger: true,
   });
   if (!confirmed) return;
   ALL_FIELDS.forEach(field => { $(field.id).value = field.value ?? ""; });
   TEXT_IDS.forEach(markPlaceholder);
   syncRadios();
+  clearValues();   // also drop the copy kept in the browser, otherwise a reload would bring it back
   go(0);
 }
 
@@ -315,7 +316,6 @@ export function initWizard() {
     event.target.value = "";   // allows choosing the same file again later
     if (file) await importFromFile(file);
   });
-  $("act-clear").addEventListener("click", () => { clearValues(); closeStepMenu(); });
   $("act-reset").addEventListener("click", () => { closeStepMenu(); resetAll(); });
   $("step-toggle").addEventListener("click", () => {
     const open = $("step-menu").hidden;
