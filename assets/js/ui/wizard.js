@@ -64,7 +64,7 @@ function revalidateLive() {
 }
 
 /**
- * When a field is left (change event), a wrong value is reported right away, e.g. an intermediate meter smaller
+ * A wrong value is reported once typing pauses or the field is left, e.g. an intermediate meter smaller
  * than the sum of the hot-water meters. Empty required fields are not reported yet; that happens on "Weiter".
  */
 function flagFilledFieldErrors() {
@@ -374,6 +374,9 @@ export function initWizard() {
   });
   // "change" also fires after formatEuroInput, so re-check there as well.
   INPUT_IDS.forEach(id => $(id).addEventListener("change", () => { revalidateLive(); flagFilledFieldErrors(); }));
+  // Also shortly after typing stops, without leaving the field (not on every keystroke: "5" on the way to "65")
+  let flagTimer;
+  INPUT_IDS.forEach(id => $(id).addEventListener("input", () => { clearTimeout(flagTimer); flagTimer = setTimeout(flagFilledFieldErrors, 600); }));
   ["electricityTotal", "heatingElectricity", "lightShare"].forEach(id => $(id).addEventListener("input", renderPowerCheck));
   EURO_IDS.forEach(id => $(id).addEventListener("change", () => formatEuroInput(id)));
 
