@@ -59,8 +59,8 @@ export const STEPS = [
       { legend: "Zeitraum", note: "Die Dauer folgt aus Beginn und Ende und wird für die CO₂-Stufe auf 12 Monate hochgerechnet. Beginn und Ende im Format TT.MM.JJJJ – bei einem Mieterwechsel erforderlich.", fields: [
         { id: "period", label: "Bezeichnung", isText: true, example: "2026", help: "Ein Jahr (z. B. 2025) füllt Beginn und Ende automatisch aus; beides bleibt änderbar." },
         { id: "billingMonths", label: "Dauer", unit: "Monate", value: "12", required: true },
-        { id: "periodFrom", label: "Beginn", fullLabel: "Beginn des Abrechnungszeitraums", isText: true, isDate: true, value: "[01.01.2026]" },
-        { id: "periodTo", label: "Ende", fullLabel: "Ende des Abrechnungszeitraums", isText: true, isDate: true, value: "[31.12.2026]" },
+        { id: "periodFrom", label: "Beginn", fullLabel: "Beginn des Abrechnungszeitraums", isText: true, isDate: true, required: true },
+        { id: "periodTo", label: "Ende", fullLabel: "Ende des Abrechnungszeitraums", isText: true, isDate: true, required: true },
       ] },
       { legend: "Mieterwechsel", fields: [
         { id: "changeMode", label: "Gab es im Abrechnungszeitraum einen Mieterwechsel (Ein- oder Auszug)?", fullLabel: "Mieterwechsel", isText: true, value: "none",
@@ -71,11 +71,11 @@ export const STEPS = [
   { title: "Wohnungen", intro: "Das Haus, die Mieter und die Wohnflächen der beiden Wohnungen.",
     sections: [
       { legend: "Gebäude", fields: [
-        { id: "propertyAddress", label: "Anschrift des Hauses", isText: true, value: "[Straße Nr., PLZ Ort]" },
+        { id: "propertyAddress", label: "Anschrift des Hauses", isText: true, example: "Musterstraße 1, 12345 Musterstadt", required: true },
       ] },
       { legend: "Mieter", note: "Bei einem Mieterwechsel werden die Namen im Schritt „Mieterwechsel“ erfasst.", fields: [
-        { id: "tenantEg", label: "Mieter EG", fullLabel: "Name Mieter EG", isText: true, value: "[Name Mieter EG]", show: withoutChange("eg") },
-        { id: "tenantOg", label: "Mieter OG", fullLabel: "Name Mieter OG", isText: true, value: "[Name Mieter OG]", show: withoutChange("og") },
+        { id: "tenantEg", label: "Mieter EG", fullLabel: "Name Mieter EG", isText: true, example: "Erika Mustermann", required: true, show: withoutChange("eg") },
+        { id: "tenantOg", label: "Mieter OG", fullLabel: "Name Mieter OG", isText: true, example: "Max Mustermann", required: true, show: withoutChange("og") },
       ] },
       { legend: "Wohnfläche", note: "Laut Mietvertrag. Bestimmt die Grundkosten (30 %).", fields: [
         { id: "areaEg", label: "EG", fullLabel: "Wohnfläche EG", unit: "m²", value: "78", required: true },
@@ -136,16 +136,16 @@ export const STEPS = [
   { title: "Mieterwechsel", when: v => v.changeMode !== "none",
     intro: "Bei einem Mieterwechsel wird jede Wohnung auf die Mieter aufgeteilt (§ 9b HeizkostenV): Verbrauchskosten nach der Zwischenablesung am Auszugstag, Grundkosten Heizung nach Gradtagszahlen, Grundkosten Warmwasser nach Tagen. Für den letzten Mieter ergibt sich der Verbrauch aus dem Jahresverbrauch abzüglich der Vormieter.",
     sections: [...tenantSections("eg"), ...tenantSections("og")] },
-  { title: "Vermieter & PDF", intro: "Pflichtangaben für die Heizkostenabrechnung als PDF. Werte in [eckigen Klammern] sind Platzhalter: Sie erscheinen im PDF rot markiert, und das PDF trägt den Vermerk „Entwurf“, bis alles ausgefüllt ist.",
+  { title: "Vermieter & PDF", intro: "Pflichtangaben für die Heizkostenabrechnung als PDF.",
     sections: [
       { legend: "Datum", fields: [
-        { id: "billDate", label: "Datum der Abrechnung", isText: true, isDate: true, value: "[TT.MM.JJJJ]" },
+        { id: "billDate", label: "Datum der Abrechnung", isText: true, isDate: true, required: true },
       ] },
       { legend: "Vermieter", fields: [
-        { id: "landlordName", label: "Name", fullLabel: "Name Vermieter", isText: true, value: "[Name Vermieter]" },
-        { id: "landlordAddress", label: "Anschrift", fullLabel: "Anschrift Vermieter", isText: true, value: "[Straße Nr., PLZ Ort]" },
-        { id: "landlordContact", label: "Telefon / E-Mail", fullLabel: "Kontakt Vermieter", isText: true, value: "[Telefon / E-Mail]" },
-        { id: "landlordIban", label: "IBAN für Nachzahlungen", fullLabel: "IBAN", isText: true, value: "[IBAN]" },
+        { id: "landlordName", label: "Name", fullLabel: "Name Vermieter", isText: true, example: "Vorname Nachname", required: true },
+        { id: "landlordAddress", label: "Anschrift", fullLabel: "Anschrift Vermieter", isText: true, example: "Musterstraße 1, 12345 Musterstadt", required: true },
+        { id: "landlordContact", label: "Telefon / E-Mail", fullLabel: "Kontakt Vermieter", isText: true, example: "0123 456789 / name@example.de", required: true },
+        { id: "landlordIban", label: "IBAN für Nachzahlungen", fullLabel: "IBAN", isText: true, example: "DE00 0000 0000 0000 0000 00", required: true },
       ] },
       { legend: "Weitere Angaben der Gasrechnung (§ 6a HeizkostenV)", note: "Leer gelassene Felder erscheinen im PDF als fehlende Angabe.", fields: [
         { id: "gasKwh", label: "Gasverbrauch", unit: "kWh", example: "9500" },

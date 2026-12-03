@@ -1,7 +1,7 @@
 // Step-by-step wizard: navigation, error display, result step and event wiring.
 
 import { formatDate } from "../lib/dates.js";
-import { escapeHtml, isPlaceholder } from "../lib/format.js";
+import { escapeHtml } from "../lib/format.js";
 import { parseNumberInput } from "../lib/numbers.js";
 import { computeBuilding } from "../model/building.js";
 import { ALL_FIELDS, INPUT_IDS, LABELS, RESULT_STEP, STEPS, TEXT_IDS, isFieldShown, isStepActive } from "../model/steps.js";
@@ -10,7 +10,7 @@ import { UNITS } from "../model/units.js";
 import { validate } from "../model/validate.js";
 import { initDateInputs, monthsBetween } from "./date-input.js";
 import { $, readValues, showStatus } from "./dom.js";
-import { EURO_IDS, applyVisibility, derivePeriodDates, formatEuroInput, markPlaceholder, syncRadios } from "./form.js";
+import { EURO_IDS, applyVisibility, derivePeriodDates, formatEuroInput, syncRadios } from "./form.js";
 import { confirmDialog } from "./confirm.js";
 import { renderPowerCheck } from "./power-check.js";
 import { renderResults } from "./results.js";
@@ -86,23 +86,19 @@ function started(index) {
 /** Open placeholders, missing required fields and invalid entries of one step (all can occur together). */
 function stepIssues(index, values) {
   const fields = STEPS[index].fields.filter(f => isFieldShown(f.id, values));
-  const placeholders = fields.filter(f => f.isText && isPlaceholder($(f.id).value)).length;
   const missing = fields.filter(f => f.required && $(f.id).value.trim() === "").length;
   const errors = stepErrors(index);
-  return { placeholders, missing, invalid: missing ? [] : errors };
+  return { missing, invalid: missing ? [] : errors };
 }
 
-/** "2 Pflichtfelder offen · 1 Platzhalter offen" */
-function openHint(missing, placeholders) {
-  const parts = [];
-  if (missing) parts.push(missing === 1 ? "1 Pflichtfeld offen" : `${missing} Pflichtfelder offen`);
-  if (placeholders) parts.push(placeholders === 1 ? "1 Platzhalter offen" : `${placeholders} Platzhalter offen`);
-  return parts.join(" · ");
+/** "2 Pflichtfelder offen" */
+function openHint(missing) {
+  return missing === 1 ? "1 Pflichtfeld offen" : `${missing} Pflichtfelder offen`;
 }
 
 /**
  * Status of every step shown in the menu:
- * "error" (implausible entries, red), "warn" (required fields or placeholders open, yellow),
+ * "error" (implausible entries, red), "warn" (required fields open, yellow),
  * "complete" (started and nothing open, green) or "ok" (untouched steps stay neutral).
  * "Started" is derived from the data (a value differs from its default), so it survives a reload.
  */
@@ -111,23 +107,21 @@ function stepStatuses(n, values) {
   const issues = STEPS.map((_, i) => stepIssues(i, values));
   const statuses = STEPS.map((_, i) => {
     if (!started(i) || !isStepActive(i, values)) return none;
-    const { placeholders, missing, invalid } = issues[i];
+    const { missing, invalid } = issues[i];
     // The step being edited is not flagged for invalid entries; they are reported when leaving it
     if (invalid.length && i !== n) {
       return { level: "error", hint: invalid.length === 1 ? "1 Angabe prüfen" : `${invalid.length} Angaben prüfen`, title: invalid.map(([, message]) => message).join("\n") };
     }
-    if (missing || placeholders) return { level: "warn", hint: openHint(missing, placeholders), title: "" };
+    if (missing) return { level: "warn", hint: openHint(missing), title: "" };
     return invalid.length || i === n ? none : { level: "complete", hint: "", title: "" };
   });
-  // The result: missing required fields prevent the calculation, placeholders mark the PDF as a draft
+  // The result: missing required fields prevent the calculation
   const active = i => i < RESULT_STEP && isStepActive(i, values);
   const missing = STEPS.reduce((sum, _, i) => sum + (active(i) ? issues[i].missing : 0), 0);
   const invalid = STEPS.some((_, i) => active(i) && issues[i].invalid.length);
-  const open = STEPS.some((_, i) => active(i) && issues[i].placeholders);
   const resultReached = STEPS.some((_, i) => i < RESULT_STEP && started(i));   // something was entered
   statuses.push(!resultReached ? none
     : missing || invalid ? { level: invalid && !missing ? "error" : "warn", hint: "Berechnung nicht möglich", title: "Pflichtangaben fehlen oder sind ungültig" }
-    : open ? { level: "warn", hint: "PDF wird als Entwurf markiert", title: "" }
     : RESULT_STEP !== n ? { level: "complete", hint: "", title: "" } : none);
   return statuses;
 }
@@ -233,7 +227,6 @@ async function resetAll() {
   });
   if (!confirmed) return;
   ALL_FIELDS.forEach(field => { $(field.id).value = field.value ?? ""; });
-  TEXT_IDS.forEach(markPlaceholder);
   syncRadios();
   clearValues();   // also drop the copy kept in the browser, otherwise a reload would bring it back
   go(0);
@@ -326,7 +319,7 @@ export function initWizard() {
   // The year in "Bezeichnung" pre-fills the period dates, and the dates set the duration
   // (registered before the generic handlers below, so re-validation sees the new values).
   $("period").addEventListener("input", () => {
-    if (derivePeriodDates()) ["periodFrom", "periodTo"].forEach(markPlaceholder);
+    derivePeriodDates();
     syncBillingMonths();
   });
   ["periodFrom", "periodTo"].forEach(id => $(id).addEventListener("input", syncBillingMonths));
@@ -340,7 +333,7 @@ export function initWizard() {
   });
   for (const id of INPUT_IDS) {
     $(id).addEventListener("keydown", event => { if (event.key === "Enter" && step < RESULT_STEP) next(); });
-    $(id).addEventListener("input", () => { markPlaceholder(id); applyVisibility(); revalidateLive(); autosave(); });
+    $(id).addEventListener("input", () => { applyVisibility(); revalidateLive(); autosave(); });
   }
   // Radio buttons write into their hidden input and trigger the same input handling.
   ALL_FIELDS.filter(field => field.options).forEach(field => {
@@ -364,7 +357,6 @@ function refreshAfterLoad() {
   derivePeriodDates();
   syncBillingMonths();
   EURO_IDS.forEach(formatEuroInput);
-  TEXT_IDS.forEach(markPlaceholder);
   syncRadios();
   renderPowerCheck();
 }

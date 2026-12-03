@@ -1,7 +1,7 @@
 // Input form: builds the step markup and keeps visibility, radios, hints and formatting in sync.
 
 import { formatDate } from "../lib/dates.js";
-import { fmtNum, isPlaceholder } from "../lib/format.js";
+import { fmtNum } from "../lib/format.js";
 import { ALL_FIELDS, STEPS, isFieldShown, isStepActive } from "../model/steps.js";
 import { tenanciesOf } from "../model/tenancy.js";
 import { MAX_TENANTS, UNIT_KEYS, hasTenantChange, tenantCount, tenantField } from "../model/units.js";
@@ -119,7 +119,7 @@ export function derivePeriodDates() {
   let changed = false;
   for (const [id, dayMonth] of [["periodFrom", "01.01."], ["periodTo", "31.12."]]) {
     const current = $(id).value.trim();
-    const isAuto = !current || isPlaceholder(current) || (previous && current === dayMonth + previous);
+    const isAuto = !current || (previous && current === dayMonth + previous);
     if (isAuto && current !== dayMonth + year) {
       $(id).value = dayMonth + year;
       changed = true;
@@ -128,8 +128,6 @@ export function derivePeriodDates() {
   return changed;
 }
 
-/** Highlights placeholder values like "[Name Vermieter]". */
-export const markPlaceholder = id => $(id).classList.toggle("ph", isPlaceholder($(id).value));
 
 /** Euro inputs are shown with at least two decimals. */
 export const EURO_IDS = ALL_FIELDS.filter(field => field.unit?.startsWith("€")).map(field => field.id);

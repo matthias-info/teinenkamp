@@ -15,7 +15,7 @@ assets/
     lib/
       dates.js               Datum: parsen, formatieren, Tage zählen
       numbers.js             Anteile, Rundung auf Cent, Beträge aufteilen, Zahleneingaben
-      format.js              Anzeigeformate (€, %, Zahlen), HTML-Escaping, Platzhalter
+      format.js              Anzeigeformate (€, %, Zahlen), HTML-Escaping
     model/                   reine Logik ohne DOM
       units.js               EG/OG, Feldnamen je Wohnung und Mieter, Mieterwechsel ja/nein
       steps.js               Wizard-Schritte, Abschnitte und Felder

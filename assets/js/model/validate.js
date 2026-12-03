@@ -2,7 +2,7 @@
 // the wizard shows those that belong to the current step.
 
 import { addDays, daysInclusive, formatDate, parseDate } from "../lib/dates.js";
-import { fmtNum, isPlaceholder } from "../lib/format.js";
+import { fmtNum } from "../lib/format.js";
 import { INPUT_IDS, LABELS, TEXT_IDS, isFieldShown } from "./steps.js";
 import { UNIT_KEYS, hasTenantChange, tenantCount, tenantField, unitField } from "./units.js";
 
@@ -31,7 +31,7 @@ function dateFormatErrors(v) {
   for (const unit of UNIT_KEYS)
     for (let i = 1; i < tenantCount(v, unit); i++) dateIds.push(tenantField(unit, i, "Out"));
   return dateIds
-    .filter(id => v[id] && !isPlaceholder(v[id]) && !parseDate(v[id]))
+    .filter(id => v[id] && !parseDate(v[id]))
     .map(id => [id, `${LABELS[id]}: bitte als TT.MM.JJJJ eintragen.`]);
 }
 
@@ -60,7 +60,6 @@ function tenantChangeErrors(v, from, to) {
     let previousOut = from ? addDays(from, -1) : null, heatBefore = 0, wwBefore = 0;
 
     for (let i = 1; i <= count; i++) {
-      if (v[id(i, "Name")] && isPlaceholder(v[id(i, "Name")])) errors.push([id(i, "Name"), `${LABELS[id(i, "Name")]} bitte eintragen.`]);
       if ((v[id(i, "Prepay")] || 0) < 0) errors.push([id(i, "Prepay"), `${LABELS[id(i, "Prepay")]} darf nicht negativ sein.`]);
       if (i === count) break;   // the last tenant has no move-out date and no own readings
 

@@ -10,13 +10,16 @@ export function saveValues({ silent = false } = {}) {
   if (!silent) showStatus("Lokal im Browser gespeichert.");
 }
 
+/** Older versions stored placeholders like "[Name Vermieter]"; they count as empty now. */
+const legacyBlank = value => /^\[.*\]$/.test(String(value).trim()) ? "" : value;
+
 /** Applies saved values to the form; returns true if there were any. */
 export function loadValues() {
   const saved = localStorage.getItem(STORAGE_KEY);
   if (!saved) return false;
   try {
     const data = JSON.parse(saved);
-    INPUT_IDS.forEach(id => { if (id in data) $(id).value = data[id]; });
+    INPUT_IDS.forEach(id => { if (id in data) $(id).value = legacyBlank(data[id]); });
     showStatus("Gespeicherte Werte geladen.");
     return true;
   } catch {
@@ -65,7 +68,7 @@ export async function readValuesFile(file) {
   const values = {};
   INPUT_IDS.forEach(id => {
     const value = payload.values[id];
-    if (typeof value === "string" && value.length <= MAX_VALUE_LENGTH) values[id] = value;
+    if (typeof value === "string" && value.length <= MAX_VALUE_LENGTH) values[id] = legacyBlank(value);
   });
   return values;
 }
