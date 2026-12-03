@@ -344,3 +344,8 @@ tr.sep td { background:#f7f9f8; font-weight:700; font-size:12.5px; color:var(--m
 .suggestions li { padding:9px 10px; border-radius:6px; font-size:15px; cursor:pointer; }
 .suggestions li:hover, .suggestions li.active { background:var(--accent-soft); }
 .field[data-field="propertyAddress"], .field[data-field="landlordAddress"] { grid-column:1 / -1; }   /* room for the suggestions */
+
+/* Error message below its own field */
+.field-error { margin-top:6px; color:var(--pay); font-size:13px; font-weight:600; line-height:1.4; }
+.field-error::before { content:"⚠ "; }
+input.invalid + .unit, .field input.invalid { border-color:var(--pay); }

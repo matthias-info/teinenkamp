@@ -39,16 +39,28 @@ export function stepErrors(index) {
 
 let listsEmpty = false;   // true once "Weiter" listed the empty required fields too
 
+/** Each message sits below its own field: red frame plus the text under the input. */
 function showStepErrors(index, errors, { focus = true } = {}) {
   listsEmpty = errors.some(([id]) => $(id).value.trim() === "");
-  document.querySelectorAll("input.invalid").forEach(input => input.classList.remove("invalid"));
-  errors.forEach(([id]) => $(id).classList.add("invalid"));
-  const box = $("err" + index);
-  box.hidden = !errors.length;
-  // Each message links to its field (see the click handler in initWizard).
-  box.innerHTML = errors.map(([id, message]) => `• <a href="#${id}" class="err-link" data-focus="${id}">${escapeHtml(message)}</a>`).join("<br>");
-  if (focus && errors.length) $(errors[0][0]).focus();
+  document.querySelectorAll("input.invalid").forEach(input => { input.classList.remove("invalid"); input.removeAttribute("aria-invalid"); input.removeAttribute("aria-describedby"); });
+  document.querySelectorAll(".field-error").forEach(box => { box.hidden = true; box.textContent = ""; });
+  for (const [id, message] of errors) {
+    const box = $("error-" + id);
+    if (!box || !box.hidden) continue;   // one message per field
+    const label = LABELS[id] ? `${LABELS[id]}: ` : "";
+    box.textContent = message.startsWith(label) ? capitalize(message.slice(label.length)) : message;   // the label is right above
+    box.hidden = false;
+    $(id).classList.add("invalid");
+    $(id).setAttribute("aria-invalid", "true");
+    $(id).setAttribute("aria-describedby", box.id);
+  }
+  if (focus && errors.length) focusField(errors[0][0]);
 }
+
+const capitalize = text => text.charAt(0).toUpperCase() + text.slice(1);
+
+/** Does the current step show error messages? */
+const showsErrors = () => !!document.querySelector(`#step${step} .field-error:not([hidden])`);
 
 /**
  * Once errors are shown, every input re-checks the step: corrected fields lose their
@@ -56,8 +68,7 @@ function showStepErrors(index, errors, { focus = true } = {}) {
  */
 function revalidateLive() {
   if (step >= RESULT_STEP) return;
-  const box = $("err" + step);
-  if (box.hidden && !document.querySelector(`#step${step} input.invalid`)) return;
+  if (!showsErrors()) return;
   const errors = stepErrors(step);
   // Empty fields only stay listed if "Weiter" listed them; otherwise just the wrong entries
   showStepErrors(step, listsEmpty ? errors : errors.filter(([id]) => $(id).value.trim() !== ""), { focus: false });
@@ -68,7 +79,7 @@ function revalidateLive() {
  * than the sum of the hot-water meters. Empty required fields are not reported yet; that happens on "Weiter".
  */
 function flagFilledFieldErrors() {
-  if (step >= RESULT_STEP || !$("err" + step).hidden) return;
+  if (step >= RESULT_STEP || showsErrors()) return;
   const wrong = stepErrors(step).filter(([id]) => $(id).value.trim() !== "");
   if (wrong.length) showStepErrors(step, wrong, { focus: false });
 }

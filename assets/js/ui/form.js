@@ -7,6 +7,9 @@ import { tenanciesOf } from "../model/tenancy.js";
 import { MAX_TENANTS, UNIT_KEYS, hasTenantChange, tenantCount, tenantField } from "../model/units.js";
 import { $, readNumber, readValues } from "./dom.js";
 
+/** Help text and, below it, the field's own error message (filled in by the wizard). */
+const underHtml = f => `<div class="under">${f.help ? `<div class="help">${f.help}</div>` : ""}<div class="field-error" id="error-${f.id}" role="alert" hidden></div></div>`;
+
 const radioFieldHtml = f => `
       <div class="field wide" data-field="${f.id}">
         <span class="field-label">${f.label}</span>
@@ -14,7 +17,7 @@ const radioFieldHtml = f => `
           <label class="opt"><input type="radio" name="${f.id}-opt" value="${value}"><span>${text}</span></label>`).join("")}
         </div>
         <input type="hidden" id="${f.id}" value="${f.value ?? ""}">
-        ${f.help ? `<div class="help">${f.help}</div>` : ""}
+        ${underHtml(f)}
       </div>`;
 
 const CALENDAR_ICON = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M7 2h2v2h6V2h2v2h3a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1h3V2Zm12 8H5v9h14v-9ZM5 8h14V6H5v2Zm2 4h3v3H7v-3Z"/></svg>';
@@ -36,7 +39,7 @@ const inputFieldHtml = f => `
           <input id="${f.id}" ${inputAttributes(f)} value="${f.value ?? ""}" placeholder="${f.example ? "z. B. " + f.example : f.isDate ? "TT.MM.JJJJ" : ""}" autocomplete="off" enterkeyhint="next">
           ${f.unit ? `<span class="unit">${f.unit}</span>` : ""}${f.isDate ? datePickerHtml(f) : ""}
         </div>
-        ${f.help ? `<div class="help">${f.help}</div>` : ""}
+        ${underHtml(f)}
       </div>`;
 
 const fieldHtml = f => (f.options ? radioFieldHtml(f) : inputFieldHtml(f));
@@ -56,7 +59,6 @@ const stepHtml = (step, index) => `
       <h2>${step.title}</h2>
       <p class="intro">${step.intro}</p>
       ${step.sections.map((section, sectionIndex) => sectionHtml(section, index, sectionIndex)).join("")}
-      <div class="errors" id="err${index}" hidden></div>
     </section>`;
 
 /** Renders all steps and the progress bar. */
