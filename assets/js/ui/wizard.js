@@ -13,7 +13,7 @@ import { $, readValues, showStatus } from "./dom.js";
 import { EURO_IDS, applyVisibility, derivePeriodDates, formatEuroInput, markPlaceholder, syncRadios } from "./form.js";
 import { renderPowerCheck } from "./power-check.js";
 import { renderResults } from "./results.js";
-import { clearValues, loadValues, saveValues } from "./storage.js";
+import { clearValues, exportValuesToFile, loadValues, readValuesFile, saveValues } from "./storage.js";
 
 let step = 0;
 let furthest = 0;   // furthest step reached so far; the menu can jump to any step up to here
@@ -223,7 +223,13 @@ export function initWizard() {
     if (button) navigateTo(+button.dataset.i);
   });
   // Data actions live in the side menu, so values can be saved at any step
-  $("act-save").addEventListener("click", () => { saveValues(); closeStepMenu(); });
+  $("act-export").addEventListener("click", () => { exportValuesToFile(); closeStepMenu(); });
+  $("act-import").addEventListener("click", () => { closeStepMenu(); $("import-file").click(); });
+  $("import-file").addEventListener("change", async event => {
+    const file = event.target.files[0];
+    event.target.value = "";   // allows choosing the same file again later
+    if (file) await importFromFile(file);
+  });
   $("act-clear").addEventListener("click", () => { clearValues(); closeStepMenu(); });
   $("act-reset").addEventListener("click", () => { closeStepMenu(); resetAll(); });
   $("step-toggle").addEventListener("click", () => {
@@ -263,11 +269,33 @@ export function initWizard() {
   EURO_IDS.forEach(id => $(id).addEventListener("change", () => formatEuroInput(id)));
 
   loadValues();
+  refreshAfterLoad();
+  go(0);
+}
+
+/** Brings derived and formatted state in line with freshly loaded input values. */
+function refreshAfterLoad() {
   derivePeriodDates();
   syncBillingMonths();
   EURO_IDS.forEach(formatEuroInput);
   TEXT_IDS.forEach(markPlaceholder);
   syncRadios();
   renderPowerCheck();
+}
+
+async function importFromFile(file) {
+  let values;
+  try {
+    values = await readValuesFile(file);
+  } catch (error) {
+    showStatus(error.message);
+    return;
+  }
+  if (!confirm("Die aktuellen Eingaben werden durch die Datei ersetzt. Fortfahren?")) return;
+  Object.entries(values).forEach(([id, value]) => { $(id).value = value; });
+  refreshAfterLoad();
+  saveValues({ silent: true });
+  furthest = 0;
   go(0);
+  showStatus("Eingaben aus Datei geladen.");
 }
