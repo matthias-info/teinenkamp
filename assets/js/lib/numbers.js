@@ -21,15 +21,19 @@ export function splitAmount(total, shares) {
   });
 }
 
+/** Dots that can only be thousands separators: "7.200", "1.234.567" – but not "0.360" or "1234.567". */
+const THOUSANDS = /^-?[1-9]\d{0,2}(\.\d{3})+$/;
+
 /**
- * Parses user input like "1.234,56", "1234,56" or "1234.56".
+ * Parses user input like "1.234,56", "1234,56", "1.234" (= 1234) or "1234.56".
+ * Without a comma, a dot followed by exactly three digits separates thousands (German notation).
  * Empty input counts as 0; anything unparsable yields NaN.
  */
 export function parseNumberInput(text) {
   const raw = String(text ?? "").trim();
   if (!raw) return 0;
   const compact = raw.replace(/\s/g, "");
-  const normalized = compact.includes(",") ? compact.replace(/\./g, "").replace(",", ".") : compact;
+  const normalized = compact.includes(",") || THOUSANDS.test(compact) ? compact.replace(/\./g, "").replace(",", ".") : compact;
   const value = Number(normalized);
   return Number.isFinite(value) ? value : NaN;
 }
