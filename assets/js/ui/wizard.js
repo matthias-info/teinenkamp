@@ -166,7 +166,8 @@ function renderStepStates(n, values) {
     li.className = level === "ok" ? state : `${state} ${level}`;
     li.title = title || hint;
     li.querySelector(".hint").textContent = hint;
-    if (i === n) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
+    const button = li.querySelector("button");
+    if (i === n) button.setAttribute("aria-current", "step"); else button.removeAttribute("aria-current");
   });
   renderStepMenu(n, values, statuses);
 }

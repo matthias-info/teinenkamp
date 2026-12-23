@@ -1,4 +1,4 @@
-// Shows the loaded version and tells the user when a newer release has been deployed.
+// Installs the offline copy (sw.js), shows the loaded version and tells the user when a newer release has been deployed.
 // The page itself may be cached for a few minutes by the host; version.json is always fetched fresh.
 
 const loadedVersion = document.querySelector('meta[name="app-version"]')?.content;
@@ -26,8 +26,14 @@ function showBanner(latest) {
   document.body.append(banner);
 }
 
+/** Offline copy of this version; without service worker support the app simply stays online-only. */
+function registerOfflineCopy() {
+  navigator.serviceWorker?.register(`sw.js?v=${encodeURIComponent(loadedVersion)}`).catch(() => {});
+}
+
 export function initUpdateCheck() {
   if (!loadedVersion) return;
+  registerOfflineCopy();
   const label = document.getElementById("app-version");
   if (label) label.textContent = "Version " + loadedVersion.split("-")[0];
   const check = async () => {

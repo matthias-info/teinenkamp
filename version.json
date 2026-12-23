@@ -1,7 +1,11 @@
 {
-  "version": "2026.12.03.1919-ddb02da4",
-  "hash": "ddb02da4",
+  "version": "2026.12.23.1557-aa227fa1",
+  "hash": "aa227fa1",
   "files": [
+    "assets/css/rechner.css",
+    "assets/icons/icon-180.png",
+    "assets/icons/icon-192.png",
+    "assets/icons/icon-512.png",
     "assets/js/lib/dates.js",
     "assets/js/lib/format.js",
     "assets/js/lib/numbers.js",
@@ -25,6 +29,8 @@
     "assets/js/ui/storage.js",
     "assets/js/ui/touch.js",
     "assets/js/ui/update.js",
-    "assets/js/ui/wizard.js"
+    "assets/js/ui/wizard.js",
+    "assets/vendor/jspdf-4.2.1.min.js",
+    "assets/vendor/jspdf-autotable-5.0.9.min.js"
   ]
 }

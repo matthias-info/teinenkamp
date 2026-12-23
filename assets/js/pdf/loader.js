@@ -1,9 +1,10 @@
-// Loads jsPDF and jspdf-autotable on first use (classic UMD scripts from jsDelivr).
+// Loads jsPDF and jspdf-autotable on first use (classic UMD scripts, bundled in assets/vendor/).
+// The version is part of the file name; tools/update-libs.py keeps files and names up to date.
 
 const PDF_LIBS = [
-  "https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js",               // sets window.jspdf
-  "https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.9/dist/jspdf.plugin.autotable.js", // sets window.autoTable
-];
+  "jspdf-4.2.1.min.js",             // sets window.jspdf
+  "jspdf-autotable-5.0.9.min.js",   // sets window.autoTable
+].map(file => new URL(`../../vendor/${file}`, import.meta.url).href);
 
 let loading = null;
 

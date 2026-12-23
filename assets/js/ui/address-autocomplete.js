@@ -64,7 +64,10 @@ function attach(input) {
   const highlight = index => {
     const items = [...list.children];
     active = items.length ? (index + items.length) % items.length : -1;
-    items.forEach((li, i) => li.classList.toggle("active", i === active));
+    items.forEach((li, i) => {
+      li.classList.toggle("active", i === active);
+      li.setAttribute("aria-selected", String(i === active));
+    });
     if (active >= 0) input.setAttribute("aria-activedescendant", items[active].id);
   };
   const choose = suggestion => {
@@ -81,6 +84,7 @@ function attach(input) {
       const li = document.createElement("li");
       li.id = `${list.id}-${i}`;
       li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", "false");
       li.textContent = text;
       // mousedown instead of click: it fires before the input loses focus
       li.addEventListener("mousedown", event => { event.preventDefault(); choose(suggestions[i]); });

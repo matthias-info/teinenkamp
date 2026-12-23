@@ -8,7 +8,11 @@ Live: https://matthias-info.github.io/teinenkamp/rechner.html
 
 ```
 rechner.html                 Seite (nur Markup)
+manifest.webmanifest         Angaben für die Installation als App
+sw.js                        Service Worker: Offline-Betrieb
 assets/
+  icons/                     App-Symbole
+  vendor/                    jsPDF und jspdf-autotable (unverändert von npm, Version im Dateinamen)
   css/rechner.css            Gestaltung
   js/
     main.js                  Einstieg
@@ -31,7 +35,7 @@ assets/
       storage.js             Speichern im Browser
       wizard.js              Schritte, Fehleranzeige, Ereignisse
     pdf/
-      loader.js              lädt jsPDF 4.2.1 + jspdf-autotable 5.0.9 bei Bedarf
+      loader.js              lädt jsPDF und jspdf-autotable aus assets/vendor/ bei Bedarf
       writer.js              Layout-Bausteine (Abschnittsbalken, Tabellen, Platzhalter)
       statement.js           Inhalt der Heizkostenabrechnung
       export.js              PDF erzeugen und herunterladen
@@ -41,11 +45,24 @@ Die JavaScript-Dateien sind ES-Module. Sie laufen nur über einen Webserver (Git
 
 Die Berechnung ersetzt keine Rechts- oder Steuerberatung.
 
+## Bibliotheken aktualisieren
+
+```sh
+python3 tools/update-libs.py --check   # nur prüfen
+python3 tools/update-libs.py           # neueste Versionen von npm holen (mit Prüfsumme) und einbinden
+```
+
+Danach das PDF kurz prüfen und `python3 tools/release.py` ausführen.
+
+## Offline-Betrieb
+
+Nach dem ersten Aufruf funktioniert der Rechner einschließlich PDF ohne Internet; nur die Adressvorschläge (photon.komoot.io) brauchen eine Verbindung. `sw.js` speichert dafür alle in `version.json` aufgeführten Dateien. Jede neue Version ersetzt die gespeicherte Kopie.
+
 ## Cache-Busting / Versionen
 
-`rechner.html` lädt beim Start immer frisch `version.json` (ohne Cache) und hängt deren Versionsnummer an das Stylesheet und an alle Module (über eine Import-Map). Dadurch wird nach jedem Release sofort die neue Version geladen, auch wenn GitHub Pages Dateien bis zu 10 Minuten zwischenspeichert. Die Nummer steht unten im Hinweistext.
+`tools/release.py` trägt die Versionsnummer in `rechner.html` ein, am Stylesheet und an allen Modulen (über eine Import-Map). Beim Start wird zusätzlich `version.json` frisch geladen (ohne Cache); gibt es eine neuere Version, erscheint ein Hinweis zum Neuladen. Dadurch wird nach jedem Release sofort die neue Version geladen, auch wenn GitHub Pages Dateien bis zu 10 Minuten zwischenspeichert. Die Nummer steht unten im Hinweistext.
 
-`tools/release.py` erzeugt `version.json` aus dem Inhalt von `rechner.html` und `assets/`. Die Version ändert sich nur bei echten Änderungen. Zum automatischen Aufruf bei jedem Commit:
+`tools/release.py` erzeugt `version.json` aus dem Inhalt von `rechner.html`, `assets/`, `sw.js` und dem Manifest. Die Version ändert sich nur bei echten Änderungen. Zum automatischen Aufruf bei jedem Commit:
 
 ```sh
 cp tools/pre-commit .git/hooks/pre-commit && chmod +x .git/hooks/pre-commit

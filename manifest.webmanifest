@@ -1,0 +1,17 @@
+{
+  "name": "Heizkosten- und Nebenkostenrechner EG/OG",
+  "short_name": "Heizkosten",
+  "description": "Gas, CO₂, Wasser und Strom zwischen zwei Wohnungen aufteilen, mit Heizkostenabrechnung als PDF.",
+  "lang": "de",
+  "id": "./rechner.html",
+  "start_url": "./rechner.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#14302a",
+  "theme_color": "#14302a",
+  "icons": [
+    { "src": "assets/icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "assets/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

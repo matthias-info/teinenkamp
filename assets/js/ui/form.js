@@ -12,8 +12,8 @@ const underHtml = f => `<div class="under">${f.help ? `<div class="help">${f.hel
 
 const radioFieldHtml = f => `
       <div class="field wide" data-field="${f.id}">
-        <span class="field-label">${f.label}</span>
-        <div class="options" role="radiogroup">${f.options.map(([value, text]) => `
+        <span class="field-label" id="${f.id}-label">${f.label}</span>
+        <div class="options" role="radiogroup" aria-labelledby="${f.id}-label">${f.options.map(([value, text]) => `
           <label class="opt"><input type="radio" name="${f.id}-opt" value="${value}"><span>${text}</span></label>`).join("")}
         </div>
         <input type="hidden" id="${f.id}" value="${f.value ?? ""}">
@@ -64,7 +64,9 @@ const stepHtml = (step, index) => `
 /** Renders all steps and the progress bar. */
 export function renderForm() {
   $("inputs").innerHTML = STEPS.map(stepHtml).join("");
-  $("stepper").innerHTML = [...STEPS.map(step => step.title), "Ergebnis"].map((title, i) => `<li data-i="${i}"><span class="txt">${title}<small class="hint"></small></span></li>`).join("");
+  $("stepper").innerHTML = [...STEPS.map(step => step.title), "Ergebnis"].map((title, i) => `<li data-i="${i}"><button type="button" class="txt">${title}<small class="hint"></small></button></li>`).join("");
+  $("inputs").removeAttribute("aria-busy");      // the loading skeleton is gone
+  $("stepper").removeAttribute("aria-hidden");
 }
 
 /** Shows/hides fields, sections and steps that depend on other inputs (tenant change). */
