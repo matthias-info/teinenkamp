@@ -36,7 +36,7 @@ const inputFieldHtml = f => `
       <div class="field" data-field="${f.id}">
         <label for="${f.id}">${f.label}</label>
         <div class="input-wrap">
-          <input id="${f.id}" ${inputAttributes(f)} value="${f.value ?? ""}" placeholder="${f.example ? "z. B. " + f.example : f.isDate ? "TT.MM.JJJJ" : ""}" autocomplete="off" enterkeyhint="next">
+          <input id="${f.id}" ${inputAttributes(f)} value="${f.value ?? ""}" placeholder="${f.example ? "z. B. " + f.example : f.isDate ? "TT.MM.JJJJ" : ""}" autocomplete="off" spellcheck="false" autocorrect="off" enterkeyhint="next">
           ${f.unit ? `<span class="unit">${f.unit}</span>` : ""}${f.isDate ? datePickerHtml(f) : ""}
         </div>
         ${underHtml(f)}
